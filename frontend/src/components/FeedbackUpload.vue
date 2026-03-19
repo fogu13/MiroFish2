@@ -244,7 +244,7 @@
             <span class="source-badge" :class="entry.source || 'manual'">{{ entry.source || 'manual' }}</span>
           </span>
           <span class="td actions">
-            <button class="delete-btn" @click="deleteFeedbackEntry(entry)" :disabled="isDeleting">
+            <button class="delete-btn" @click="confirmDeleteFeedback(entry)" :disabled="isDeleting">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
                 <polyline points="3 6 5 6 21 6"></polyline>
                 <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
@@ -263,6 +263,17 @@
       </div>
     </div>
 
+    <!-- Delete Confirmation Dialog -->
+    <ConfirmDialog
+      :visible="showDeleteConfirm"
+      title="Delete Feedback Entry"
+      message="Are you sure you want to delete this feedback entry? This action cannot be undone."
+      confirmText="Delete"
+      type="danger"
+      @confirm="deleteFeedbackEntry"
+      @cancel="cancelDelete"
+    />
+
     <!-- Error Display -->
     <div v-if="error" class="error-banner">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
@@ -278,6 +289,8 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { uploadCsvFeedback, submitManualFeedback, deleteFeedback } from '../api/feedback'
+import { showToast } from '../store/toast'
+import ConfirmDialog from './ConfirmDialog.vue'
 
 const props = defineProps({
   simulationId: { type: String, required: true },
@@ -307,6 +320,10 @@ const manualEntry = ref({
   description: ''
 })
 const pendingEntries = ref([])
+
+// Confirm dialog state
+const showDeleteConfirm = ref(false)
+const entryToDelete = ref(null)
 
 // Computed
 const isEntryValid = computed(() => {
@@ -434,20 +451,36 @@ const submitManualEntries = async () => {
   }
 }
 
-const deleteFeedbackEntry = async (entry) => {
-  if (!entry.feedback_id) return
+const confirmDeleteFeedback = (entry) => {
+  entryToDelete.value = entry
+  showDeleteConfirm.value = true
+}
+
+const cancelDelete = () => {
+  showDeleteConfirm.value = false
+  entryToDelete.value = null
+}
+
+const deleteFeedbackEntry = async () => {
+  const entry = entryToDelete.value
+  showDeleteConfirm.value = false
+  entryToDelete.value = null
+
+  if (!entry?.feedback_id) return
   isDeleting.value = true
   error.value = ''
 
   try {
     const res = await deleteFeedback(props.simulationId, entry.feedback_id)
     if (res.success) {
+      showToast('Feedback entry deleted', 'success')
       emit('feedback-deleted')
     } else {
       throw new Error(res.error || 'Delete failed')
     }
   } catch (err) {
     error.value = `Delete failed: ${err.message}`
+    showToast(`Delete failed: ${err.message}`, 'error')
   } finally {
     isDeleting.value = false
   }

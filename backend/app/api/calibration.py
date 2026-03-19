@@ -3,13 +3,13 @@ Calibration API Routes
 Provides interfaces for running calibration and retrieving calibration results
 """
 
-import traceback
 from flask import request, jsonify
 
 from . import calibration_bp
 from ..models.calibration import CalibrationManager
 from ..services.calibration_engine import CalibrationEngine
 from ..utils.logger import get_logger
+from ..utils.validation import validate_id
 
 logger = get_logger('mirofish.api.calibration')
 
@@ -45,6 +45,7 @@ def run_calibration():
                 "error": "Please provide simulation_id"
             }), 400
 
+        simulation_id = validate_id(simulation_id)
         logger.info(f"Running calibration for simulation={simulation_id}")
 
         engine = CalibrationEngine()
@@ -66,7 +67,7 @@ def run_calibration():
         }), 400
 
     except Exception as e:
-        logger.error(f"Failed to run calibration: {str(e)}\n{traceback.format_exc()}")
+        logger.exception("Failed to run calibration")
         return jsonify({
             "success": False,
             "error": "An internal error occurred while running calibration"
@@ -91,6 +92,11 @@ def get_calibration_results(simulation_id: str):
         }
     """
     try:
+        simulation_id = validate_id(simulation_id)
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
+    try:
         results = CalibrationManager.get_results(simulation_id)
 
         return jsonify({
@@ -110,7 +116,7 @@ def get_calibration_results(simulation_id: str):
         }), 400
 
     except Exception as e:
-        logger.error(f"Failed to get calibration results: {str(e)}\n{traceback.format_exc()}")
+        logger.exception("Failed to get calibration results")
         return jsonify({
             "success": False,
             "error": "An internal error occurred while retrieving calibration results"
@@ -131,6 +137,11 @@ def get_calibration_summary(simulation_id: str):
             }
         }
     """
+    try:
+        simulation_id = validate_id(simulation_id)
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
     try:
         summary = CalibrationManager.get_summary(simulation_id)
 
@@ -156,7 +167,7 @@ def get_calibration_summary(simulation_id: str):
         }), 400
 
     except Exception as e:
-        logger.error(f"Failed to get calibration summary: {str(e)}\n{traceback.format_exc()}")
+        logger.exception("Failed to get calibration summary")
         return jsonify({
             "success": False,
             "error": "An internal error occurred while retrieving calibration summary"
@@ -189,7 +200,7 @@ def list_calibrated_simulations():
         })
 
     except Exception as e:
-        logger.error(f"Failed to list calibrated simulations: {str(e)}\n{traceback.format_exc()}")
+        logger.exception("Failed to list calibrated simulations")
         return jsonify({
             "success": False,
             "error": "An internal error occurred while listing calibrated simulations"

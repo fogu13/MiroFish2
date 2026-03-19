@@ -4,7 +4,6 @@ Step2: Zep entity reading & filtering, OASIS simulation preparation & execution 
 """
 
 import os
-import traceback
 from flask import request, jsonify, send_file
 
 from . import simulation_bp
@@ -14,14 +13,15 @@ from ..services.oasis_profile_generator import OasisProfileGenerator
 from ..services.simulation_manager import SimulationManager, SimulationStatus
 from ..services.simulation_runner import SimulationRunner, RunnerStatus
 from ..utils.logger import get_logger
+from ..utils.thread_pool import submit_background_task
+from ..utils.validation import validate_positive_int
 from ..models.project import ProjectManager
 
 logger = get_logger('mirofish.api.simulation')
 
 
-# Interview prompt optimization prefix
-# Adding this prefix prevents the Agent from invoking tools and makes it reply directly with text
-INTERVIEW_PROMPT_PREFIX = "Based on your persona, all past memories and actions, reply to me directly with text without invoking any tools: "
+# Interview prompt optimization prefix (from Config)
+INTERVIEW_PROMPT_PREFIX = Config.INTERVIEW_PROMPT_PREFIX
 
 
 def optimize_interview_prompt(prompt: str) -> str:
@@ -56,6 +56,11 @@ def get_graph_entities(graph_id: str):
         enrich: Whether to fetch related edge information (default true)
     """
     try:
+        graph_id = validate_id(graph_id)
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
+    try:
         if not Config.ZEP_API_KEY:
             return jsonify({
                 "success": False,
@@ -82,16 +87,22 @@ def get_graph_entities(graph_id: str):
         
     except Exception as e:
         logger.error(f"Failed to get graph entities: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
 @simulation_bp.route('/entities/<graph_id>/<entity_uuid>', methods=['GET'])
 def get_entity_detail(graph_id: str, entity_uuid: str):
     """Get detailed information for a single entity"""
+    try:
+        graph_id = validate_id(graph_id)
+        entity_uuid = validate_id(entity_uuid)
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
     try:
         if not Config.ZEP_API_KEY:
             return jsonify({
@@ -115,16 +126,21 @@ def get_entity_detail(graph_id: str, entity_uuid: str):
         
     except Exception as e:
         logger.error(f"Failed to get entity details: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
 @simulation_bp.route('/entities/<graph_id>/by-type/<entity_type>', methods=['GET'])
 def get_entities_by_type(graph_id: str, entity_type: str):
     """Get all entities of a specified type"""
+    try:
+        graph_id = validate_id(graph_id)
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
     try:
         if not Config.ZEP_API_KEY:
             return jsonify({
@@ -152,10 +168,10 @@ def get_entities_by_type(graph_id: str, entity_type: str):
         
     except Exception as e:
         logger.error(f"Failed to get entities: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -229,10 +245,10 @@ def create_simulation():
         
     except Exception as e:
         logger.error(f"Failed to create simulation: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -602,9 +618,8 @@ def prepare_simulation():
                     state.error = str(e)
                     manager._save_simulation_state(state)
         
-        # Start background thread
-        thread = threading.Thread(target=run_prepare, daemon=True)
-        thread.start()
+        # Submit to background thread pool
+        submit_background_task(run_prepare)
         
         return jsonify({
             "success": True,
@@ -627,10 +642,10 @@ def prepare_simulation():
         
     except Exception as e:
         logger.error(f"Failed to start preparation task: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -751,6 +766,11 @@ def get_prepare_status():
 def get_simulation(simulation_id: str):
     """Get simulation status"""
     try:
+        simulation_id = validate_id(simulation_id)
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
+    try:
         manager = SimulationManager()
         state = manager.get_simulation(simulation_id)
         
@@ -773,10 +793,10 @@ def get_simulation(simulation_id: str):
         
     except Exception as e:
         logger.error(f"Failed to get simulation status: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -787,25 +807,39 @@ def list_simulations():
 
     Query parameters:
         project_id: Filter by project ID (optional)
+        limit: Maximum results to return (default 50, max 200)
+        offset: Number of results to skip (default 0)
     """
     try:
         project_id = request.args.get('project_id')
-        
+        limit = validate_positive_int(
+            request.args.get('limit'), 'limit',
+            default=Config.DEFAULT_PAGE_LIMIT, max_value=Config.MAX_PAGE_LIMIT
+        )
+        offset = validate_positive_int(
+            request.args.get('offset'), 'offset', default=0
+        )
+
         manager = SimulationManager()
-        simulations = manager.list_simulations(project_id=project_id)
-        
+        all_simulations = manager.list_simulations(project_id=project_id)
+        total = len(all_simulations)
+        simulations = all_simulations[offset:offset + limit]
+
         return jsonify({
             "success": True,
             "data": [s.to_dict() for s in simulations],
-            "count": len(simulations)
+            "total": total,
+            "count": len(simulations),
+            "limit": limit,
+            "offset": offset
         })
         
     except Exception as e:
         logger.error(f"Failed to list simulations: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -975,10 +1009,10 @@ def get_simulation_history():
         
     except Exception as e:
         logger.error(f"Failed to get simulation history: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -990,6 +1024,11 @@ def get_simulation_profiles(simulation_id: str):
     Query parameters:
         platform: Platform type (reddit/twitter, default reddit)
     """
+    try:
+        simulation_id = validate_id(simulation_id)
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
     try:
         platform = request.args.get('platform', 'reddit')
         
@@ -1013,10 +1052,10 @@ def get_simulation_profiles(simulation_id: str):
         
     except Exception as e:
         logger.error(f"Failed to get profiles: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -1123,10 +1162,10 @@ def get_simulation_profiles_realtime(simulation_id: str):
         
     except Exception as e:
         logger.error(f"Failed to get real-time profiles: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -1243,10 +1282,10 @@ def get_simulation_config_realtime(simulation_id: str):
         
     except Exception as e:
         logger.error(f"Failed to get real-time config: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -1279,10 +1318,10 @@ def get_simulation_config(simulation_id: str):
         
     except Exception as e:
         logger.error(f"Failed to get config: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -1299,19 +1338,25 @@ def download_simulation_config(simulation_id: str):
                 "success": False,
                 "error": "Config file does not exist, please call /prepare endpoint first"
             }), 404
-        
-        return send_file(
-            config_path,
-            as_attachment=True,
-            download_name="simulation_config.json"
-        )
-        
+
+        try:
+            return send_file(
+                config_path,
+                as_attachment=True,
+                download_name="simulation_config.json"
+            )
+        except FileNotFoundError:
+            return jsonify({
+                "success": False,
+                "error": "Config file not found on disk"
+            }), 404
+
     except Exception as e:
         logger.error(f"Failed to download config: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -1351,19 +1396,25 @@ def download_simulation_script(script_name: str):
                 "success": False,
                 "error": f"Script file does not exist: {script_name}"
             }), 404
-        
-        return send_file(
-            script_path,
-            as_attachment=True,
-            download_name=script_name
-        )
-        
+
+        try:
+            return send_file(
+                script_path,
+                as_attachment=True,
+                download_name=script_name
+            )
+        except FileNotFoundError:
+            return jsonify({
+                "success": False,
+                "error": f"Script file not found on disk: {script_name}"
+            }), 404
+
     except Exception as e:
         logger.error(f"Failed to download script: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -1434,10 +1485,10 @@ def generate_profiles():
         
     except Exception as e:
         logger.error(f"Failed to generate profiles: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -1629,10 +1680,10 @@ def start_simulation():
         
     except Exception as e:
         logger.error(f"Failed to start simulation: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -1688,10 +1739,10 @@ def stop_simulation():
         
     except Exception as e:
         logger.error(f"Failed to stop simulation: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -1748,10 +1799,10 @@ def get_run_status(simulation_id: str):
         
     except Exception as e:
         logger.error(f"Failed to get run status: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -1849,10 +1900,10 @@ def get_run_status_detail(simulation_id: str):
         
     except Exception as e:
         logger.error(f"Failed to get detailed status: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -1903,10 +1954,10 @@ def get_simulation_actions(simulation_id: str):
         
     except Exception as e:
         logger.error(f"Failed to get action history: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -1943,10 +1994,10 @@ def get_simulation_timeline(simulation_id: str):
         
     except Exception as e:
         logger.error(f"Failed to get timeline: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -1970,10 +2021,10 @@ def get_agent_stats(simulation_id: str):
         
     except Exception as e:
         logger.error(f"Failed to get Agent stats: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -2050,10 +2101,10 @@ def get_simulation_posts(simulation_id: str):
         
     except Exception as e:
         logger.error(f"Failed to get posts: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -2125,10 +2176,10 @@ def get_simulation_comments(simulation_id: str):
         
     except Exception as e:
         logger.error(f"Failed to get comments: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -2256,10 +2307,10 @@ def interview_agent():
         
     except Exception as e:
         logger.error(f"Interview failed: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -2394,10 +2445,10 @@ def interview_agents_batch():
 
     except Exception as e:
         logger.error(f"Batch Interview failed: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -2497,10 +2548,10 @@ def interview_all_agents():
 
     except Exception as e:
         logger.error(f"Global Interview failed: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -2569,10 +2620,10 @@ def get_interview_history():
 
     except Exception as e:
         logger.error(f"Failed to get Interview history: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -2634,10 +2685,10 @@ def get_env_status():
 
     except Exception as e:
         logger.error(f"Failed to get environment status: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -2704,8 +2755,8 @@ def close_simulation_env():
         
     except Exception as e:
         logger.error(f"Failed to close environment: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500

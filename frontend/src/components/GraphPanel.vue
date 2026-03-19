@@ -240,10 +240,10 @@ import { ref, onMounted, onUnmounted, watch, nextTick, computed } from 'vue'
 import * as d3 from 'd3'
 
 const props = defineProps({
-  graphData: Object,
-  loading: Boolean,
-  currentPhase: Number,
-  isSimulating: Boolean
+  graphData: { type: Object, default: null },
+  loading: { type: Boolean, default: false },
+  currentPhase: { type: Number, default: 0 },
+  isSimulating: { type: Boolean, default: false }
 })
 
 const emit = defineEmits(['refresh', 'toggle-maximize'])

@@ -3,7 +3,6 @@ Refinement API Routes
 Provides interfaces for generating and managing persona refinements from calibration data
 """
 
-import traceback
 from flask import request, jsonify
 
 from . import refinement_bp
@@ -11,6 +10,7 @@ from ..models.refinement import RefinementManager
 from ..services.persona_refiner import PersonaRefiner
 from ..services.simulation_manager import SimulationManager
 from ..utils.logger import get_logger
+from ..utils.validation import validate_id
 
 logger = get_logger('mirofish.api.refinement')
 
@@ -46,6 +46,7 @@ def generate_refinements():
                 "error": "Please provide simulation_id"
             }), 400
 
+        simulation_id = validate_id(simulation_id)
         logger.info(f"Generating refinements for simulation={simulation_id}")
 
         refiner = PersonaRefiner()
@@ -67,7 +68,7 @@ def generate_refinements():
         }), 400
 
     except Exception as e:
-        logger.error(f"Failed to generate refinements: {str(e)}\n{traceback.format_exc()}")
+        logger.exception("Failed to generate refinements")
         return jsonify({
             "success": False,
             "error": "An internal error occurred while generating refinements"
@@ -90,6 +91,11 @@ def get_refinement(simulation_id: str):
             }
         }
     """
+    try:
+        simulation_id = validate_id(simulation_id)
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
     try:
         refinement = RefinementManager.get_refinement(simulation_id)
 
@@ -115,7 +121,7 @@ def get_refinement(simulation_id: str):
         }), 400
 
     except Exception as e:
-        logger.error(f"Failed to get refinement: {str(e)}\n{traceback.format_exc()}")
+        logger.exception("Failed to get refinement")
         return jsonify({
             "success": False,
             "error": "An internal error occurred while retrieving refinement"
@@ -148,7 +154,7 @@ def list_refinements():
         })
 
     except Exception as e:
-        logger.error(f"Failed to list refinements: {str(e)}\n{traceback.format_exc()}")
+        logger.exception("Failed to list refinements")
         return jsonify({
             "success": False,
             "error": "An internal error occurred while listing refinements"
@@ -196,6 +202,8 @@ def apply_refinements():
                 "error": "Please provide target_simulation_id"
             }), 400
 
+        source_simulation_id = validate_id(source_simulation_id)
+        target_simulation_id = validate_id(target_simulation_id)
         logger.info(f"Applying refinements from simulation={source_simulation_id} to simulation={target_simulation_id}")
 
         # Load refinement for source
@@ -239,7 +247,7 @@ def apply_refinements():
         }), 400
 
     except Exception as e:
-        logger.error(f"Failed to apply refinements: {str(e)}\n{traceback.format_exc()}")
+        logger.exception("Failed to apply refinements")
         return jsonify({
             "success": False,
             "error": "An internal error occurred while applying refinements"

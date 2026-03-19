@@ -17,6 +17,7 @@ from flask import request, jsonify
 from . import demo_bp
 from ..config import Config
 from ..utils.logger import get_logger
+from ..utils.thread_pool import submit_background_task
 from ..services.ontology_generator import OntologyGenerator
 from ..services.graph_builder import GraphBuilderService
 from ..services.text_processor import TextProcessor
@@ -34,8 +35,8 @@ logger = get_logger('mirofish.api.demo')
 _rate_limits = {}
 _rate_lock = threading.Lock()
 
-MAX_PER_EMAIL_SECONDS = 86400  # 24 hours
-MAX_GLOBAL_PER_DAY = 50
+MAX_PER_EMAIL_SECONDS = Config.DEMO_MAX_PER_EMAIL_SECONDS
+MAX_GLOBAL_PER_DAY = Config.DEMO_MAX_GLOBAL_PER_DAY
 
 # Demo task tracking: { task_id: { step, step_name, progress, status, error, report_id, project_id, simulation_id } }
 _demo_tasks = {}
@@ -45,9 +46,9 @@ _tasks_lock = threading.Lock()
 _guided_cache = {}
 _guided_lock = threading.Lock()
 
-# Constrained settings
-DEMO_MAX_ROUNDS = 3
-DEMO_PLATFORM = 'reddit'
+# Constrained settings (from Config)
+DEMO_MAX_ROUNDS = Config.DEMO_MAX_ROUNDS
+DEMO_PLATFORM = Config.DEMO_PLATFORM
 
 
 def _check_rate_limit(email):
@@ -326,8 +327,7 @@ def start_demo_simulation():
     task_id = str(uuid.uuid4())[:12]
     _update_task(task_id, 1, 'ontology', 0.0, status='running')
 
-    thread = threading.Thread(target=_run_pipeline, args=(task_id, brief, email), daemon=True)
-    thread.start()
+    submit_background_task(_run_pipeline, task_id, brief, email)
 
     return jsonify({
         'success': True,
@@ -470,13 +470,7 @@ def start_guided_demo():
         _guided_cache['task_id'] = task_id
         _guided_cache['status'] = 'running'
 
-    thread = threading.Thread(
-        target=_run_pipeline,
-        args=(task_id, brief, 'guided-demo@simsend.io'),
-        kwargs={'update_guided_cache': True},
-        daemon=True
-    )
-    thread.start()
+    submit_background_task(_run_pipeline, task_id, brief, 'guided-demo@simsend.io', update_guided_cache=True)
 
     return jsonify({
         'success': True,

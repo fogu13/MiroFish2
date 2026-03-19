@@ -6,6 +6,7 @@ Interface 1: Analyze text content to generate entity and relationship type defin
 import json
 from typing import Dict, Any, List, Optional
 from ..utils.llm_client import LLMClient
+from ..utils.validation import validate_ontology_output
 
 
 # System prompt for ontology generation
@@ -199,7 +200,31 @@ class OntologyGenerator:
             max_tokens=4096
         )
 
-        # Validate and post-process
+        # Validate LLM output schema; retry once on failure
+        try:
+            validate_ontology_output(result)
+        except ValueError as validation_err:
+            # Retry with a more explicit prompt
+            retry_message = (
+                "Your previous response did not match the required schema. "
+                f"Validation error: {validation_err}. "
+                "Please output ONLY valid JSON with the exact structure: "
+                '{"entity_types": [{"name": "...", ...}, ...], "edge_types": [...], "analysis_summary": "..."}. '
+                "Ensure entity_types is a non-empty list of objects each containing a 'name' field."
+            )
+            messages.append({"role": "assistant", "content": json.dumps(result) if isinstance(result, dict) else str(result)})
+            messages.append({"role": "user", "content": retry_message})
+
+            result = self.llm_client.chat_json(
+                messages=messages,
+                temperature=0.2,
+                max_tokens=4096
+            )
+
+            # Validate again — raise on second failure
+            validate_ontology_output(result)
+
+        # Post-process (enforce limits, add fallback types, etc.)
         result = self._validate_and_process(result)
 
         return result

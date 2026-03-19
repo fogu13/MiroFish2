@@ -7,6 +7,7 @@ import json
 import re
 from typing import Optional, Dict, Any, List
 from openai import OpenAI
+import httpx
 
 from ..config import Config
 
@@ -29,7 +30,8 @@ class LLMClient:
 
         self.client = OpenAI(
             api_key=self.api_key,
-            base_url=self.base_url
+            base_url=self.base_url,
+            timeout=httpx.Timeout(60.0, connect=10.0)
         )
 
     def chat(
@@ -61,7 +63,7 @@ class LLMClient:
         if response_format:
             kwargs["response_format"] = response_format
 
-        response = self.client.chat.completions.create(**kwargs)
+        response = self.client.chat.completions.create(**kwargs, timeout=60)
         content = response.choices[0].message.content
         # Some models (e.g., MiniMax M2.5) include <think> content in the response; remove it
         content = re.sub(r'<think>[\s\S]*?</think>', '', content).strip()

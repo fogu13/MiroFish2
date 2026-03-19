@@ -4,7 +4,6 @@ Provides interfaces for report generation, retrieval, chat, and more
 """
 
 import os
-import traceback
 import threading
 from flask import request, jsonify, send_file
 
@@ -15,6 +14,9 @@ from ..services.simulation_manager import SimulationManager
 from ..models.project import ProjectManager
 from ..models.task import TaskManager, TaskStatus
 from ..utils.logger import get_logger
+from ..utils.validation import validate_id
+from ..utils.thread_pool import submit_background_task
+from ..utils.validation import validate_positive_int
 
 logger = get_logger('mirofish.api.report')
 
@@ -170,9 +172,8 @@ def generate_report():
                 logger.error(f"Report generation failed: {str(e)}")
                 task_manager.fail_task(task_id, str(e))
 
-        # Start background thread
-        thread = threading.Thread(target=run_generate, daemon=True)
-        thread.start()
+        # Submit to background thread pool
+        submit_background_task(run_generate)
 
         return jsonify({
             "success": True,
@@ -188,10 +189,10 @@ def generate_report():
 
     except Exception as e:
         logger.error(f"Failed to start report generation task: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -260,10 +261,10 @@ def get_generate_status():
         })
 
     except Exception as e:
-        logger.error(f"Failed to query task status: {str(e)}")
+        logger.exception("Failed to query task status")
         return jsonify({
             "success": False,
-            "error": str(e)
+            "error": "Internal server error"
         }), 500
 
 
@@ -289,6 +290,11 @@ def get_report(report_id: str):
         }
     """
     try:
+        report_id = validate_id(report_id)
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
+    try:
         report = ReportManager.get_report(report_id)
 
         if not report:
@@ -304,10 +310,10 @@ def get_report(report_id: str):
 
     except Exception as e:
         logger.error(f"Failed to get report: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -343,10 +349,10 @@ def get_report_by_simulation(simulation_id: str):
 
     except Exception as e:
         logger.error(f"Failed to get report: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -368,25 +374,36 @@ def list_reports():
     """
     try:
         simulation_id = request.args.get('simulation_id')
-        limit = request.args.get('limit', 50, type=int)
-
-        reports = ReportManager.list_reports(
-            simulation_id=simulation_id,
-            limit=limit
+        limit = validate_positive_int(
+            request.args.get('limit'), 'limit',
+            default=Config.DEFAULT_PAGE_LIMIT, max_value=Config.MAX_PAGE_LIMIT
         )
+        offset = validate_positive_int(
+            request.args.get('offset'), 'offset', default=0
+        )
+
+        all_reports = ReportManager.list_reports(
+            simulation_id=simulation_id,
+            limit=limit + offset  # fetch enough to paginate
+        )
+        total = len(all_reports)
+        reports = all_reports[offset:offset + limit]
 
         return jsonify({
             "success": True,
             "data": [r.to_dict() for r in reports],
-            "count": len(reports)
+            "total": total,
+            "count": len(reports),
+            "limit": limit,
+            "offset": offset
         })
 
     except Exception as e:
         logger.error(f"Failed to list reports: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -408,31 +425,37 @@ def download_report(report_id: str):
 
         md_path = ReportManager._get_report_markdown_path(report_id)
 
-        if not os.path.exists(md_path):
-            # If the MD file doesn't exist, generate a temporary file
-            import tempfile
-            with tempfile.NamedTemporaryFile(mode='w', suffix='.md', delete=False) as f:
-                f.write(report.markdown_content)
-                temp_path = f.name
+        try:
+            if not os.path.exists(md_path):
+                # If the MD file doesn't exist, generate a temporary file
+                import tempfile
+                with tempfile.NamedTemporaryFile(mode='w', suffix='.md', delete=False) as f:
+                    f.write(report.markdown_content)
+                    temp_path = f.name
+
+                return send_file(
+                    temp_path,
+                    as_attachment=True,
+                    download_name=f"{report_id}.md"
+                )
 
             return send_file(
-                temp_path,
+                md_path,
                 as_attachment=True,
                 download_name=f"{report_id}.md"
             )
-
-        return send_file(
-            md_path,
-            as_attachment=True,
-            download_name=f"{report_id}.md"
-        )
+        except FileNotFoundError:
+            return jsonify({
+                "success": False,
+                "error": f"Report file not found on disk: {report_id}"
+            }), 404
 
     except Exception as e:
         logger.error(f"Failed to download report: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -455,10 +478,10 @@ def delete_report(report_id: str):
 
     except Exception as e:
         logger.error(f"Failed to delete report: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -552,10 +575,10 @@ def chat_with_report_agent():
 
     except Exception as e:
         logger.error(f"Chat failed: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -595,10 +618,10 @@ def get_report_progress(report_id: str):
 
     except Exception as e:
         logger.error(f"Failed to get report progress: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -647,10 +670,10 @@ def get_report_sections(report_id: str):
 
     except Exception as e:
         logger.error(f"Failed to get section list: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -691,10 +714,10 @@ def get_single_section(report_id: str, section_index: int):
 
     except Exception as e:
         logger.error(f"Failed to get section content: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -742,10 +765,10 @@ def check_report_status(simulation_id: str):
 
     except Exception as e:
         logger.error(f"Failed to check report status: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -803,10 +826,10 @@ def get_agent_log(report_id: str):
 
     except Exception as e:
         logger.error(f"Failed to get Agent log: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -837,10 +860,10 @@ def stream_agent_log(report_id: str):
 
     except Exception as e:
         logger.error(f"Failed to get Agent log: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -885,10 +908,10 @@ def get_console_log(report_id: str):
 
     except Exception as e:
         logger.error(f"Failed to get console log: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -919,10 +942,10 @@ def stream_console_log(report_id: str):
 
     except Exception as e:
         logger.error(f"Failed to get console log: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -969,10 +992,10 @@ def search_graph_tool():
 
     except Exception as e:
         logger.error(f"Graph search failed: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -1009,8 +1032,8 @@ def get_graph_statistics_tool():
 
     except Exception as e:
         logger.error(f"Failed to get graph statistics: {str(e)}")
+        logger.exception("Request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500

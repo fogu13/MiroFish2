@@ -49,9 +49,22 @@
     <!-- Main Content -->
     <main class="content-area">
       <div class="content-scroll">
+        <!-- Loading / Error / Empty states -->
+        <LoadingState
+          :loading="isLoading"
+          :error="!!loadError"
+          :empty="!isLoading && !loadError && predictions.length === 0 && feedback.length === 0"
+          message="Loading feedback loop data..."
+          :errorMessage="loadError"
+          emptyMessage="No predictions or feedback data found for this simulation. Start by extracting predictions."
+          icon="--"
+          :retryable="!!loadError"
+          @retry="loadAllData"
+        />
+
         <!-- Phase 0: Predictions -->
         <PredictionsList
-          v-if="activePhase === 0"
+          v-if="!isLoading && !loadError && activePhase === 0"
           :simulationId="simulationId"
           :reportId="reportId"
           :predictions="predictions"
@@ -61,7 +74,7 @@
 
         <!-- Phase 1: Feedback -->
         <FeedbackUpload
-          v-if="activePhase === 1"
+          v-if="!isLoading && !loadError && activePhase === 1"
           :simulationId="simulationId"
           :feedback="feedback"
           @feedback-uploaded="handleFeedbackUploaded"
@@ -69,7 +82,7 @@
         />
 
         <!-- Phase 2: Mapping (inline) -->
-        <div v-if="activePhase === 2" class="mapping-phase">
+        <div v-if="!isLoading && !loadError && activePhase === 2" class="mapping-phase">
           <div class="phase-header-card">
             <div class="phase-icon-wrap mapping">
               <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2">
@@ -150,7 +163,7 @@
 
         <!-- Phase 3: Calibration -->
         <CalibrationDashboard
-          v-if="activePhase === 3"
+          v-if="!isLoading && !loadError && activePhase === 3"
           :simulationId="simulationId"
           :calibrationResults="calibrationResults"
           :calibrationSummary="calibrationSummary"
@@ -160,7 +173,7 @@
 
         <!-- Phase 4: Refinement -->
         <RefinementDashboard
-          v-if="activePhase === 4"
+          v-if="!isLoading && !loadError && activePhase === 4"
           :simulationId="simulationId"
           :refinement="refinement"
           @generate-refinements="handleGenerateRefinements"
@@ -169,7 +182,7 @@
 
         <!-- Phase 5: Recommendations -->
         <RecommendationsDashboard
-          v-if="activePhase === 5"
+          v-if="!isLoading && !loadError && activePhase === 5"
           :simulationId="simulationId"
           :recommendations="recommendations"
           :ethicalReview="ethicalReview"
@@ -180,7 +193,7 @@
         />
 
         <!-- Phase Navigation (for phases 0 and 1) -->
-        <div v-if="activePhase <= 1" class="phase-nav">
+        <div v-if="!isLoading && !loadError && activePhase <= 1" class="phase-nav">
           <button v-if="activePhase > 0" class="nav-btn secondary" @click="activePhase--">Back</button>
           <div v-else></div>
           <button class="nav-btn primary" @click="activePhase++">
@@ -192,7 +205,7 @@
         </div>
 
         <!-- Phase Navigation (for phases 3, 4, 5) -->
-        <div v-if="activePhase >= 3" class="phase-nav">
+        <div v-if="!isLoading && !loadError && activePhase >= 3" class="phase-nav">
           <button class="nav-btn secondary" @click="activePhase--">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="15 18 9 12 15 6"></polyline>
@@ -231,11 +244,13 @@ import FeedbackUpload from '../components/FeedbackUpload.vue'
 import CalibrationDashboard from '../components/CalibrationDashboard.vue'
 import RefinementDashboard from '../components/RefinementDashboard.vue'
 import RecommendationsDashboard from '../components/RecommendationsDashboard.vue'
+import LoadingState from '../components/LoadingState.vue'
 import { getPredictions } from '../api/predictions'
 import { getFeedback, mapFeedbackToPredictions } from '../api/feedback'
 import { getCalibrationResults, getCalibrationSummary } from '../api/calibration'
 import { getRefinement } from '../api/refinement'
 import { getRecommendations, getEthicalReview } from '../api/recommendations'
+import { showToast } from '../store/toast'
 
 const router = useRouter()
 
@@ -248,6 +263,8 @@ const props = defineProps({
 const activePhase = ref(0)
 const currentStatus = ref('ready')
 const errorMessage = ref('')
+const isLoading = ref(true)
+const loadError = ref('')
 
 // Data
 const predictions = ref([])
@@ -292,6 +309,10 @@ const navigateToPhase = (idx) => {
 
 // Data loading
 const loadAllData = async () => {
+  isLoading.value = true
+  loadError.value = ''
+  let failCount = 0
+
   try {
     // Load predictions
     const predRes = await getPredictions(props.simulationId)
@@ -299,6 +320,7 @@ const loadAllData = async () => {
       predictions.value = predRes.data.predictions || predRes.data || []
     }
   } catch (err) {
+    failCount++
     console.warn('No predictions found:', err.message)
   }
 
@@ -309,6 +331,7 @@ const loadAllData = async () => {
       feedback.value = fbRes.data.entries || fbRes.data || []
     }
   } catch (err) {
+    failCount++
     console.warn('No feedback found:', err.message)
   }
 
@@ -319,6 +342,7 @@ const loadAllData = async () => {
       calibrationResults.value = calRes.data.results || calRes.data || []
     }
   } catch (err) {
+    failCount++
     console.warn('No calibration results found:', err.message)
   }
 
@@ -361,6 +385,14 @@ const loadAllData = async () => {
   } catch (err) {
     console.warn('No ethical review found:', err.message)
   }
+
+  // If too many things failed, show error
+  if (failCount >= 3) {
+    loadError.value = 'Failed to load feedback loop data. Please check your connection and try again.'
+    showToast('Failed to load some feedback loop data', 'error')
+  }
+
+  isLoading.value = false
 
   // Auto-navigate to appropriate phase
   if (recommendations.value.length > 0) {

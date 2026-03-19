@@ -3,7 +3,6 @@ Recommendations API Routes
 Provides interfaces for generating activation recommendations and running ethical reviews
 """
 
-import traceback
 from flask import request, jsonify
 
 from . import recommendations_bp
@@ -11,6 +10,7 @@ from ..models.recommendation import RecommendationManager
 from ..services.activation_recommender import ActivationRecommender
 from ..services.ethical_guardrails import EthicalGuardrails
 from ..utils.logger import get_logger
+from ..utils.validation import validate_id
 
 logger = get_logger('mirofish.api.recommendations')
 
@@ -47,6 +47,7 @@ def generate_recommendations():
                 "error": "Please provide simulation_id"
             }), 400
 
+        simulation_id = validate_id(simulation_id)
         logger.info(f"Generating recommendations for simulation={simulation_id}")
 
         recommender = ActivationRecommender()
@@ -69,7 +70,7 @@ def generate_recommendations():
         }), 400
 
     except Exception as e:
-        logger.error(f"Failed to generate recommendations: {str(e)}\n{traceback.format_exc()}")
+        logger.exception("Failed to generate recommendations")
         return jsonify({
             "success": False,
             "error": "An internal error occurred while generating recommendations"
@@ -94,6 +95,11 @@ def get_recommendations(simulation_id: str):
         }
     """
     try:
+        simulation_id = validate_id(simulation_id)
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
+    try:
         recommendations = RecommendationManager.get_recommendations(simulation_id)
 
         return jsonify({
@@ -113,7 +119,7 @@ def get_recommendations(simulation_id: str):
         }), 400
 
     except Exception as e:
-        logger.error(f"Failed to get recommendations: {str(e)}\n{traceback.format_exc()}")
+        logger.exception("Failed to get recommendations")
         return jsonify({
             "success": False,
             "error": "An internal error occurred while retrieving recommendations"
@@ -151,6 +157,7 @@ def run_ethical_review():
                 "error": "Please provide simulation_id"
             }), 400
 
+        simulation_id = validate_id(simulation_id)
         logger.info(f"Running ethical review for simulation={simulation_id}")
 
         guardrails = EthicalGuardrails()
@@ -172,7 +179,7 @@ def run_ethical_review():
         }), 400
 
     except Exception as e:
-        logger.error(f"Failed to run ethical review: {str(e)}\n{traceback.format_exc()}")
+        logger.exception("Failed to run ethical review")
         return jsonify({
             "success": False,
             "error": "An internal error occurred while running ethical review"
@@ -193,6 +200,11 @@ def get_ethical_review(simulation_id: str):
             }
         }
     """
+    try:
+        simulation_id = validate_id(simulation_id)
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
     try:
         review = RecommendationManager.get_ethical_review(simulation_id)
 
@@ -218,7 +230,7 @@ def get_ethical_review(simulation_id: str):
         }), 400
 
     except Exception as e:
-        logger.error(f"Failed to get ethical review: {str(e)}\n{traceback.format_exc()}")
+        logger.exception("Failed to get ethical review")
         return jsonify({
             "success": False,
             "error": "An internal error occurred while retrieving ethical review"
@@ -253,7 +265,7 @@ def list_simulations_with_recommendations():
         })
 
     except Exception as e:
-        logger.error(f"Failed to list simulations with recommendations: {str(e)}\n{traceback.format_exc()}")
+        logger.exception("Failed to list simulations with recommendations")
         return jsonify({
             "success": False,
             "error": "An internal error occurred while listing simulations"

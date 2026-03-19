@@ -416,6 +416,7 @@ import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { generateOntology, getProject, buildGraph, getTaskStatus, getGraphData } from '../api/graph'
 import { getPendingUpload, clearPendingUpload } from '../store/pendingUpload'
+import { showToast } from '../store/toast'
 import * as d3 from 'd3'
 
 const route = useRoute()
@@ -435,6 +436,10 @@ const ontologyProgress = ref(null) // Ontology generation progress
 const currentPhase = ref(-1) // -1: uploading, 0: ontology generation, 1: graph build, 2: complete
 const selectedItem = ref(null) // Selected node or edge
 const isFullScreen = ref(false)
+
+// Polling failure tracking
+const pollFailCount = ref(0)
+const graphPollFailCount = ref(0)
 
 // DOM refs
 const graphContainer = ref(null)
@@ -482,7 +487,7 @@ const goHome = () => {
 
 const goToNextStep = () => {
   // TODO: Enter environment setup step
-  alert('Environment setup feature is under development...')
+  showToast('Environment setup feature is under development...', 'info')
 }
 
 const toggleFullScreen = () => {
@@ -765,7 +770,11 @@ const fetchGraphData = async () => {
       }
     }
   } catch (err) {
+    graphPollFailCount.value++
     console.log('Graph data fetch:', err.message || 'not ready')
+    if (graphPollFailCount.value === 3) {
+      showToast('Having trouble fetching graph data. Retrying...', 'warning')
+    }
   }
 }
 
@@ -832,7 +841,11 @@ const pollTaskStatus = async (taskId) => {
       }
     }
   } catch (err) {
+    pollFailCount.value++
     console.error('Poll task error:', err)
+    if (pollFailCount.value === 3) {
+      showToast('Repeated errors polling task status. Check your connection.', 'error')
+    }
   }
 }
 

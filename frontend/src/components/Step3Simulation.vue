@@ -282,30 +282,40 @@
         </div>
       </div>
     </div>
+
+    <!-- Stop Simulation Confirmation Dialog -->
+    <ConfirmDialog
+      :visible="showStopConfirm"
+      title="Stop Simulation"
+      message="Are you sure you want to stop the running simulation? This will halt all agent activity. You can still generate a report from the data collected so far."
+      confirmText="Stop Simulation"
+      type="warning"
+      @confirm="handleStopSimulation"
+      @cancel="cancelStop"
+    />
   </div>
 </template>
 
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
-import { 
-  startSimulation, 
+import {
+  startSimulation,
   stopSimulation,
-  getRunStatus, 
+  getRunStatus,
   getRunStatusDetail
 } from '../api/simulation'
 import { generateReport } from '../api/report'
+import { showToast } from '../store/toast'
+import ConfirmDialog from './ConfirmDialog.vue'
 
 const props = defineProps({
-  simulationId: String,
-  maxRounds: Number, // Max rounds from Step2
-  minutesPerRound: {
-    type: Number,
-    default: 30 // Default 30 minutes per round
-  },
-  projectData: Object,
-  graphData: Object,
-  systemLogs: Array
+  simulationId: { type: String, required: true },
+  maxRounds: { type: Number, default: null },
+  minutesPerRound: { type: Number, default: 30 },
+  projectData: { type: Object, default: null },
+  graphData: { type: Object, default: null },
+  systemLogs: { type: Array, default: () => [] }
 })
 
 const emit = defineEmits(['go-back', 'next-step', 'add-log', 'update-status'])
@@ -322,6 +332,9 @@ const runStatus = ref({})
 const allActions = ref([]) // All actions (incremental)
 const actionIds = ref(new Set()) // Action IDs for deduplication
 const scrollContainer = ref(null)
+
+// Stop confirmation dialog
+const showStopConfirm = ref(false)
 
 // Computed
 // Display actions in chronological order (newest at bottom)
@@ -434,8 +447,17 @@ const doStartSimulation = async () => {
   }
 }
 
-// Stop simulation
+// Stop simulation - show confirmation first
+const requestStopSimulation = () => {
+  showStopConfirm.value = true
+}
+
+const cancelStop = () => {
+  showStopConfirm.value = false
+}
+
 const handleStopSimulation = async () => {
+  showStopConfirm.value = false
   if (!props.simulationId) return
   
   isStopping.value = true
@@ -462,6 +484,7 @@ const handleStopSimulation = async () => {
 // Poll status
 let statusTimer = null
 let detailTimer = null
+const statusPollFailCount = ref(0)
 
 const startStatusPolling = () => {
   statusTimer = setInterval(fetchRunStatus, 2000)
@@ -526,7 +549,11 @@ const fetchRunStatus = async () => {
       }
     }
   } catch (err) {
+    statusPollFailCount.value++
     console.warn('Failed to get run status:', err)
+    if (statusPollFailCount.value === 3) {
+      showToast('Having trouble polling simulation status. Retrying...', 'warning')
+    }
   }
 }
 

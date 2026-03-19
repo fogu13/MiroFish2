@@ -397,9 +397,9 @@ import { getAgentLog, getConsoleLog } from '../api/report'
 const router = useRouter()
 
 const props = defineProps({
-  reportId: String,
-  simulationId: String,
-  systemLogs: Array
+  reportId: { type: String, required: true },
+  simulationId: { type: String, default: '' },
+  systemLogs: { type: Array, default: () => [] }
 })
 
 const emit = defineEmits(['add-log', 'update-status'])

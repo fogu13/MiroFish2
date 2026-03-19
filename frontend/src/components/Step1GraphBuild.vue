@@ -190,15 +190,16 @@
 import { computed, ref, watch, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { createSimulation } from '../api/simulation'
+import { showToast } from '../store/toast'
 
 const router = useRouter()
 
 const props = defineProps({
   currentPhase: { type: Number, default: 0 },
-  projectData: Object,
-  ontologyProgress: Object,
-  buildProgress: Object,
-  graphData: Object,
+  projectData: { type: Object, default: null },
+  ontologyProgress: { type: Object, default: null },
+  buildProgress: { type: Object, default: null },
+  graphData: { type: Object, default: null },
   systemLogs: { type: Array, default: () => [] }
 })
 
@@ -233,11 +234,11 @@ const handleEnterEnvSetup = async () => {
       })
     } else {
       console.error('Failed to create simulation:', res.error)
-      alert('Failed to create simulation: ' + (res.error || 'Unknown error'))
+      showToast('Failed to create simulation: ' + (res.error || 'Unknown error'), 'error')
     }
   } catch (err) {
     console.error('Simulation creation error:', err)
-    alert('Simulation creation error: ' + err.message)
+    showToast('Simulation creation error: ' + err.message, 'error')
   } finally {
     creatingSimulation.value = false
   }

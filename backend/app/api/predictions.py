@@ -3,13 +3,13 @@ Predictions API Routes
 Provides interfaces for extracting and managing predictions from simulation reports
 """
 
-import traceback
 from flask import request, jsonify
 
 from . import predictions_bp
 from ..models.prediction import PredictionManager
 from ..services.prediction_extractor import PredictionExtractor
 from ..utils.logger import get_logger
+from ..utils.validation import validate_id
 
 logger = get_logger('mirofish.api.predictions')
 
@@ -55,6 +55,9 @@ def extract_predictions():
                 "error": "Please provide report_id"
             }), 400
 
+        simulation_id = validate_id(simulation_id)
+        report_id = validate_id(report_id)
+
         logger.info(f"Extracting predictions for simulation={simulation_id}, report={report_id}")
 
         extractor = PredictionExtractor()
@@ -80,7 +83,7 @@ def extract_predictions():
         }), 400
 
     except Exception as e:
-        logger.error(f"Failed to extract predictions: {str(e)}\n{traceback.format_exc()}")
+        logger.exception("Failed to extract predictions")
         return jsonify({
             "success": False,
             "error": "An internal error occurred while extracting predictions"
@@ -105,6 +108,11 @@ def get_predictions(simulation_id: str):
         }
     """
     try:
+        simulation_id = validate_id(simulation_id)
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
+    try:
         predictions = PredictionManager.get_predictions(simulation_id)
 
         return jsonify({
@@ -124,7 +132,7 @@ def get_predictions(simulation_id: str):
         }), 400
 
     except Exception as e:
-        logger.error(f"Failed to get predictions: {str(e)}\n{traceback.format_exc()}")
+        logger.exception("Failed to get predictions")
         return jsonify({
             "success": False,
             "error": "An internal error occurred while retrieving predictions"
@@ -157,7 +165,7 @@ def list_simulations_with_predictions():
         })
 
     except Exception as e:
-        logger.error(f"Failed to list simulations with predictions: {str(e)}\n{traceback.format_exc()}")
+        logger.exception("Failed to list simulations with predictions")
         return jsonify({
             "success": False,
             "error": "An internal error occurred while listing simulations"

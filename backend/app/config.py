@@ -63,6 +63,19 @@ class Config:
     REPORT_AGENT_MAX_REFLECTION_ROUNDS = int(os.environ.get('REPORT_AGENT_MAX_REFLECTION_ROUNDS', '2'))
     REPORT_AGENT_TEMPERATURE = float(os.environ.get('REPORT_AGENT_TEMPERATURE', '0.5'))
 
+    # Demo API configuration
+    DEMO_MAX_ROUNDS = int(os.environ.get('DEMO_MAX_ROUNDS', '3'))
+    DEMO_PLATFORM = os.environ.get('DEMO_PLATFORM', 'reddit')
+    DEMO_MAX_PER_EMAIL_SECONDS = int(os.environ.get('DEMO_MAX_PER_EMAIL_SECONDS', '86400'))  # 24 hours
+    DEMO_MAX_GLOBAL_PER_DAY = int(os.environ.get('DEMO_MAX_GLOBAL_PER_DAY', '50'))
+
+    # Interview prompt prefix — prevents the Agent from invoking tools
+    INTERVIEW_PROMPT_PREFIX = "Based on your persona, all past memories and actions, reply to me directly with text without invoking any tools: "
+
+    # Pagination defaults
+    DEFAULT_PAGE_LIMIT = 50
+    MAX_PAGE_LIMIT = 200
+
     @classmethod
     def validate(cls):
         """Validate required configuration"""

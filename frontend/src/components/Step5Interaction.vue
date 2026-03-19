@@ -416,8 +416,8 @@ import { chatWithReport, getReport, getAgentLog } from '../api/report'
 import { interviewAgents, getSimulationProfilesRealtime } from '../api/simulation'
 
 const props = defineProps({
-  reportId: String,
-  simulationId: String
+  reportId: { type: String, required: true },
+  simulationId: { type: String, default: '' }
 })
 
 const emit = defineEmits(['add-log', 'update-status'])

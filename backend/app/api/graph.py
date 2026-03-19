@@ -15,6 +15,8 @@ from ..services.graph_builder import GraphBuilderService
 from ..services.text_processor import TextProcessor
 from ..utils.file_parser import FileParser
 from ..utils.logger import get_logger
+from ..utils.validation import validate_id
+from ..utils.thread_pool import submit_background_task
 from ..models.task import TaskManager, TaskStatus
 from ..models.project import ProjectManager, ProjectStatus
 
@@ -37,6 +39,11 @@ def get_project(project_id: str):
     """
     Get project details
     """
+    try:
+        project_id = validate_id(project_id)
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
     project = ProjectManager.get_project(project_id)
 
     if not project:
@@ -71,6 +78,11 @@ def delete_project(project_id: str):
     """
     Delete project
     """
+    try:
+        project_id = validate_id(project_id)
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
     success = ProjectManager.delete_project(project_id)
 
     if not success:
@@ -90,6 +102,11 @@ def reset_project(project_id: str):
     """
     Reset project status (for rebuilding graph)
     """
+    try:
+        project_id = validate_id(project_id)
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
     project = ProjectManager.get_project(project_id)
 
     if not project:
@@ -247,10 +264,10 @@ def generate_ontology():
         })
 
     except Exception as e:
+        logger.exception("Ontology generation failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -504,8 +521,7 @@ def build_graph():
                 )
 
         # Start background thread
-        thread = threading.Thread(target=build_task, daemon=True)
-        thread.start()
+        submit_background_task(build_task)
 
         return jsonify({
             "success": True,
@@ -517,10 +533,10 @@ def build_graph():
         })
 
     except Exception as e:
+        logger.exception("Graph build request failed")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -531,6 +547,11 @@ def get_task(task_id: str):
     """
     Query task status
     """
+    try:
+        task_id = validate_id(task_id)
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
     task = TaskManager().get_task(task_id)
 
     if not task:
@@ -567,6 +588,11 @@ def get_graph_data(graph_id: str):
     Get graph data (nodes and edges)
     """
     try:
+        graph_id = validate_id(graph_id)
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
+    try:
         if not Config.ZEP_API_KEY:
             return jsonify({
                 "success": False,
@@ -582,10 +608,10 @@ def get_graph_data(graph_id: str):
         })
 
     except Exception as e:
+        logger.exception("Failed to get graph data")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500
 
 
@@ -594,6 +620,11 @@ def delete_graph(graph_id: str):
     """
     Delete Zep graph
     """
+    try:
+        graph_id = validate_id(graph_id)
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
     try:
         if not Config.ZEP_API_KEY:
             return jsonify({
@@ -610,8 +641,8 @@ def delete_graph(graph_id: str):
         })
 
     except Exception as e:
+        logger.exception("Failed to delete graph")
         return jsonify({
             "success": False,
-            "error": str(e),
-            "traceback": traceback.format_exc()
+            "error": "Internal server error"
         }), 500

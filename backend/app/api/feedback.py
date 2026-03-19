@@ -3,7 +3,6 @@ Feedback API Routes
 Provides interfaces for uploading, managing, and mapping feedback data
 """
 
-import traceback
 from flask import request, jsonify
 
 from . import feedback_bp
@@ -11,6 +10,7 @@ from ..models.feedback import FeedbackManager
 from ..services.feedback_ingestion import FeedbackIngestionService
 from ..services.feedback_mapper import FeedbackMapper
 from ..utils.logger import get_logger
+from ..utils.validation import validate_id
 
 logger = get_logger('mirofish.api.feedback')
 
@@ -110,7 +110,7 @@ def upload_csv_feedback():
         }), 400
 
     except Exception as e:
-        logger.error(f"Failed to upload CSV feedback: {str(e)}\n{traceback.format_exc()}")
+        logger.exception("Failed to upload CSV feedback")
         return jsonify({
             "success": False,
             "error": "An internal error occurred while uploading CSV feedback"
@@ -202,7 +202,7 @@ def upload_manual_feedback():
         }), 400
 
     except Exception as e:
-        logger.error(f"Failed to submit manual feedback: {str(e)}\n{traceback.format_exc()}")
+        logger.exception("Failed to submit manual feedback")
         return jsonify({
             "success": False,
             "error": "An internal error occurred while submitting feedback"
@@ -227,6 +227,11 @@ def get_feedback(simulation_id: str):
         }
     """
     try:
+        simulation_id = validate_id(simulation_id)
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
+    try:
         entries = FeedbackManager.get_feedback(simulation_id)
 
         return jsonify({
@@ -246,7 +251,7 @@ def get_feedback(simulation_id: str):
         }), 400
 
     except Exception as e:
-        logger.error(f"Failed to get feedback: {str(e)}\n{traceback.format_exc()}")
+        logger.exception("Failed to get feedback")
         return jsonify({
             "success": False,
             "error": "An internal error occurred while retrieving feedback"
@@ -264,6 +269,12 @@ def delete_feedback_entry(simulation_id: str, feedback_id: str):
             "message": "Feedback entry deleted: fb_xxxx"
         }
     """
+    try:
+        simulation_id = validate_id(simulation_id)
+        feedback_id = validate_id(feedback_id)
+    except ValueError as e:
+        return jsonify({"success": False, "error": str(e)}), 400
+
     try:
         success = FeedbackManager.delete_feedback_entry(simulation_id, feedback_id)
 
@@ -286,7 +297,7 @@ def delete_feedback_entry(simulation_id: str, feedback_id: str):
         }), 400
 
     except Exception as e:
-        logger.error(f"Failed to delete feedback entry: {str(e)}\n{traceback.format_exc()}")
+        logger.exception("Failed to delete feedback entry")
         return jsonify({
             "success": False,
             "error": "An internal error occurred while deleting feedback"
@@ -345,7 +356,7 @@ def map_feedback():
         }), 400
 
     except Exception as e:
-        logger.error(f"Failed to map feedback: {str(e)}\n{traceback.format_exc()}")
+        logger.exception("Failed to map feedback")
         return jsonify({
             "success": False,
             "error": "An internal error occurred while mapping feedback"
