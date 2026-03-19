@@ -1,0 +1,2214 @@
+<!--
+  SimSend Landing Page
+  Pre-launch waitlist site for AI campaign simulation tool
+  Built with: Vanilla HTML/CSS/JS
+  License compliance: Built on MiroFish (AGPL-3.0) — https://github.com/666ghj/MiroFish
+  To deploy: drag index.html to netlify.com/drop OR push to GitHub Pages
+  Form endpoint: replace REPLACE_WITH_ENDPOINT in Formspree URL with your actual endpoint
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SimSend — Know how your campaign lands before you send it</title>
+  <meta name="description" content="AI-powered campaign simulation. Predict how your campaigns will land across customer segments before you spend budget.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700;9..144,800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    /* ============================================
+       RESET & BASE
+       ============================================ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d0d0f;
+      --bg-raised: #141418;
+      --bg-card: #1a1a1f;
+      --bg-card-hover: #1f1f26;
+      --text: #e8e6e1;
+      --text-muted: #9a9890;
+      --text-dim: #6b6a64;
+      --accent: #e8a020;
+      --accent-dim: rgba(232, 160, 32, 0.15);
+      --accent-glow: rgba(232, 160, 32, 0.08);
+      --risk-red: #e85d4a;
+      --risk-red-dim: rgba(232, 93, 74, 0.15);
+      --success-green: #4acea0;
+      --font-display: 'Fraunces', Georgia, serif;
+      --font-body: 'DM Sans', system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+      --max-width: 1100px;
+      --section-gap: 8rem;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      font-family: var(--font-body);
+      background-color: var(--bg);
+      color: var(--text);
+      font-size: 1rem;
+      line-height: 1.65;
+      overflow-x: hidden;
+    }
+
+    /* Noise overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+      background-repeat: repeat;
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    img { max-width: 100%; display: block; }
+
+    .container {
+      max-width: var(--max-width);
+      margin: 0 auto;
+      padding: 0 1.5rem;
+    }
+
+    /* ============================================
+       TYPOGRAPHY
+       ============================================ */
+    h1, h2, h3, h4 {
+      font-family: var(--font-display);
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+    }
+
+    h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); }
+    h2 { font-size: clamp(1.6rem, 3.5vw, 2.4rem); margin-bottom: 1.5rem; }
+    h3 { font-size: clamp(1.1rem, 2vw, 1.4rem); }
+
+    .section-label {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      color: var(--accent);
+      margin-bottom: 1rem;
+      display: block;
+    }
+
+    /* ============================================
+       ANIMATIONS
+       ============================================ */
+    .fade-in {
+      opacity: 0;
+      transform: translateY(24px);
+      transition: opacity 0.7s ease, transform 0.7s ease;
+    }
+    .fade-in.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .fade-in.delay-1 { transition-delay: 0.1s; }
+    .fade-in.delay-2 { transition-delay: 0.2s; }
+    .fade-in.delay-3 { transition-delay: 0.3s; }
+    .fade-in.delay-4 { transition-delay: 0.4s; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .fade-in {
+        opacity: 1;
+        transform: none;
+        transition: none;
+      }
+    }
+
+    /* ============================================
+       HERO
+       ============================================ */
+    /* <!-- HERO --> */
+    .hero {
+      position: relative;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 6rem 1.5rem 4rem;
+      overflow: hidden;
+    }
+
+    .hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 60% at 50% 40%, rgba(232, 160, 32, 0.04) 0%, transparent 70%),
+        radial-gradient(ellipse 60% 50% at 30% 60%, rgba(232, 160, 32, 0.02) 0%, transparent 60%);
+      animation: heroGlow 12s ease-in-out infinite alternate;
+    }
+
+    @keyframes heroGlow {
+      0% { opacity: 0.6; transform: scale(1); }
+      100% { opacity: 1; transform: scale(1.05); }
+    }
+
+    /* Subtle grid lines */
+    .hero::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(232, 160, 32, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(232, 160, 32, 0.03) 1px, transparent 1px);
+      background-size: 60px 60px;
+      mask-image: radial-gradient(ellipse 70% 60% at 50% 50%, black 20%, transparent 70%);
+      -webkit-mask-image: radial-gradient(ellipse 70% 60% at 50% 50%, black 20%, transparent 70%);
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 1;
+      max-width: 800px;
+    }
+
+    .hero-logo {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      font-weight: 500;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 2rem;
+    }
+
+    .hero h1 {
+      margin-bottom: 1.5rem;
+    }
+
+    .hero-sub {
+      font-size: clamp(1rem, 2vw, 1.25rem);
+      color: var(--text-muted);
+      max-width: 600px;
+      margin: 0 auto 2.5rem;
+      line-height: 1.6;
+    }
+
+    .hero-ctas {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--accent);
+      color: var(--bg);
+      font-family: var(--font-body);
+      font-weight: 700;
+      font-size: 1rem;
+      padding: 0.875rem 2rem;
+      border: none;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.2s;
+      letter-spacing: 0.01em;
+    }
+    .btn-primary:hover {
+      background: #f0ad2a;
+      transform: translateY(-1px);
+      text-decoration: none;
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-body);
+      font-weight: 500;
+      font-size: 1rem;
+      padding: 0.875rem 2rem;
+      border: 1px solid var(--text-dim);
+      cursor: pointer;
+      transition: color 0.2s, border-color 0.2s;
+    }
+    .btn-secondary:hover {
+      color: var(--text);
+      border-color: var(--text-muted);
+      text-decoration: none;
+    }
+
+    /* ============================================
+       PROBLEM STATEMENT
+       ============================================ */
+    /* <!-- PROBLEM STATEMENT --> */
+    .problem {
+      padding: var(--section-gap) 0;
+      border-top: 1px solid rgba(255,255,255,0.04);
+    }
+
+    .problem-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 2rem;
+      max-width: 750px;
+    }
+
+    .problem-item {
+      padding-left: 1.5rem;
+      border-left: 2px solid var(--text-dim);
+      transition: border-color 0.3s;
+    }
+    .problem-item:hover {
+      border-left-color: var(--accent);
+    }
+
+    .problem-item p {
+      font-size: 1.15rem;
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .problem-item .problem-detail {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      margin-top: 0.4rem;
+    }
+
+    /* ============================================
+       HOW IT WORKS
+       ============================================ */
+    /* <!-- HOW IT WORKS --> */
+    .how-it-works {
+      padding: var(--section-gap) 0;
+      border-top: 1px solid rgba(255,255,255,0.04);
+    }
+
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2.5rem;
+      margin-top: 3rem;
+    }
+
+    .step {
+      position: relative;
+    }
+
+    .step-number {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 1rem;
+      display: block;
+    }
+
+    .step-icon {
+      font-size: 1.75rem;
+      margin-bottom: 1rem;
+      display: block;
+      opacity: 0.85;
+    }
+
+    .step h3 {
+      margin-bottom: 0.75rem;
+      color: var(--text);
+    }
+
+    .step p {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      line-height: 1.6;
+    }
+
+    .how-tech-note {
+      margin-top: 3rem;
+      padding: 1.5rem;
+      background: var(--bg-raised);
+      border-left: 2px solid var(--accent);
+      max-width: 750px;
+    }
+    .how-tech-note p {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      line-height: 1.7;
+    }
+
+    /* ============================================
+       EXAMPLE REPORT
+       ============================================ */
+    /* <!-- EXAMPLE REPORT --> */
+    .example-report {
+      padding: var(--section-gap) 0;
+      border-top: 1px solid rgba(255,255,255,0.04);
+    }
+
+    .report-container {
+      background: var(--bg-raised);
+      border: 1px solid rgba(255,255,255,0.06);
+      padding: 2.5rem;
+      margin-top: 2rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .report-badge {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--accent);
+      background: var(--accent-dim);
+      padding: 0.4rem 0.8rem;
+      margin-bottom: 2rem;
+    }
+
+    .report-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.2rem, 2.5vw, 1.6rem);
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 0.5rem;
+    }
+
+    .report-subtitle {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      margin-bottom: 2rem;
+    }
+
+    .report-summary {
+      background: var(--accent-glow);
+      border: 1px solid rgba(232, 160, 32, 0.12);
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .report-summary p {
+      font-size: 0.95rem;
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    .report-summary strong {
+      color: var(--accent);
+    }
+
+    .report-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .report-card {
+      background: var(--bg-card);
+      border: 1px solid rgba(255,255,255,0.05);
+      padding: 1.75rem;
+    }
+
+    .report-card.risk {
+      border-left: 3px solid var(--risk-red);
+    }
+
+    .report-card.segment {
+      border-left: 3px solid var(--success-green);
+    }
+
+    .report-card-label {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      margin-bottom: 0.75rem;
+      display: block;
+    }
+    .report-card.segment .report-card-label { color: var(--success-green); }
+    .report-card.risk .report-card-label { color: var(--risk-red); }
+
+    .report-card h4 {
+      font-family: var(--font-display);
+      font-size: 1.1rem;
+      color: var(--text);
+      margin-bottom: 1rem;
+      font-weight: 600;
+    }
+
+    .report-metric {
+      display: flex;
+      align-items: baseline;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .report-metric-value {
+      font-family: var(--font-mono);
+      font-size: 2.2rem;
+      font-weight: 700;
+      color: var(--accent);
+      line-height: 1;
+    }
+
+    .report-metric-label {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .report-card p {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+      margin-bottom: 0.75rem;
+    }
+
+    .report-card p:last-child { margin-bottom: 0; }
+
+    .report-quote {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--text);
+      padding: 1rem;
+      background: rgba(255,255,255,0.02);
+      border-left: 2px solid rgba(255,255,255,0.1);
+      margin-top: 1rem;
+      line-height: 1.6;
+      font-style: italic;
+    }
+    .report-quote cite {
+      display: block;
+      margin-top: 0.5rem;
+      font-style: normal;
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+    }
+
+    .report-drivers {
+      list-style: none;
+      margin-top: 0.75rem;
+    }
+    .report-drivers li {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      padding: 0.3rem 0;
+      padding-left: 1rem;
+      position: relative;
+    }
+    .report-drivers li::before {
+      content: '→';
+      position: absolute;
+      left: 0;
+      color: var(--accent);
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+    }
+
+    .report-recommendations {
+      background: var(--bg-card);
+      border: 1px solid rgba(255,255,255,0.05);
+      padding: 1.75rem;
+    }
+
+    .report-recommendations h4 {
+      font-family: var(--font-display);
+      font-size: 1.1rem;
+      color: var(--text);
+      margin-bottom: 1.25rem;
+      font-weight: 600;
+    }
+
+    .report-recommendations ol {
+      list-style: none;
+      counter-reset: rec;
+    }
+
+    .report-recommendations li {
+      counter-increment: rec;
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+      padding: 0.5rem 0 0.5rem 2rem;
+      position: relative;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+    }
+    .report-recommendations li:last-child { border-bottom: none; }
+
+    .report-recommendations li::before {
+      content: counter(rec, decimal-leading-zero);
+      position: absolute;
+      left: 0;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    /* ============================================
+       USE CASES
+       ============================================ */
+    /* <!-- USE CASES --> */
+    .use-cases {
+      padding: var(--section-gap) 0;
+      border-top: 1px solid rgba(255,255,255,0.04);
+    }
+
+    .use-cases-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1.5rem;
+      margin-top: 2.5rem;
+    }
+
+    .use-case-card {
+      background: var(--bg-raised);
+      border: 1px solid rgba(255,255,255,0.05);
+      padding: 1.75rem;
+      transition: border-color 0.3s, background 0.3s;
+    }
+    .use-case-card:hover {
+      border-color: rgba(232, 160, 32, 0.2);
+      background: var(--bg-card-hover);
+    }
+
+    .use-case-icon {
+      font-size: 1.5rem;
+      margin-bottom: 1rem;
+      display: block;
+    }
+
+    .use-case-card h3 {
+      font-size: 1rem;
+      margin-bottom: 0.75rem;
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .use-case-card p {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+      line-height: 1.55;
+    }
+
+    /* ============================================
+       PRIVACY
+       ============================================ */
+    /* <!-- PRIVACY --> */
+    .privacy {
+      padding: var(--section-gap) 0;
+      border-top: 1px solid rgba(255,255,255,0.04);
+    }
+
+    .privacy-points {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2rem;
+      margin-top: 2.5rem;
+    }
+
+    .privacy-point {
+      padding-top: 1.25rem;
+      border-top: 2px solid var(--text-dim);
+    }
+
+    .privacy-point h3 {
+      font-size: 1rem;
+      margin-bottom: 0.75rem;
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .privacy-point p {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    /* ============================================
+       WAITLIST SIGNUP
+       ============================================ */
+    /* <!-- WAITLIST SIGNUP --> */
+    .waitlist {
+      padding: var(--section-gap) 0;
+      border-top: 1px solid rgba(255,255,255,0.04);
+    }
+
+    .waitlist-inner {
+      max-width: 560px;
+    }
+
+    .waitlist h2 {
+      margin-bottom: 0.75rem;
+    }
+
+    .waitlist-sub {
+      color: var(--text-muted);
+      margin-bottom: 2.5rem;
+      font-size: 1.05rem;
+    }
+
+    .waitlist-form {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .form-field label {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    .form-field input,
+    .form-field textarea {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid rgba(255,255,255,0.08);
+      color: var(--text);
+      font-family: var(--font-body);
+      font-size: 1rem;
+      padding: 0.875rem 1rem;
+      transition: border-color 0.2s;
+      outline: none;
+    }
+
+    .form-field input:focus,
+    .form-field textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-dim);
+    }
+
+    .form-field textarea {
+      resize: vertical;
+      min-height: 80px;
+    }
+
+    .form-field .optional {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      font-style: italic;
+      margin-left: 0.5rem;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    .waitlist-form .btn-primary {
+      width: 100%;
+      justify-content: center;
+      margin-top: 0.5rem;
+    }
+
+    .form-note {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      margin-top: 1rem;
+      line-height: 1.5;
+    }
+
+    .form-confirmation {
+      display: none;
+      padding: 2rem;
+      background: var(--accent-glow);
+      border: 1px solid rgba(232, 160, 32, 0.15);
+      text-align: center;
+    }
+
+    .form-confirmation h3 {
+      font-family: var(--font-display);
+      font-size: 1.3rem;
+      color: var(--text);
+      margin-bottom: 0.75rem;
+    }
+
+    .form-confirmation p {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+
+    /* ============================================
+       TRY IT / INTERACTIVE DEMO
+       ============================================ */
+    /* <!-- TRY IT --> */
+    .try-it {
+      padding: var(--section-gap) 0;
+      border-top: 1px solid rgba(255,255,255,0.04);
+    }
+
+    .tab-bar {
+      display: flex;
+      gap: 0;
+      margin-top: 2rem;
+      margin-bottom: 2rem;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .tab-btn {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      background: none;
+      border: none;
+      padding: 0.875rem 1.5rem;
+      cursor: pointer;
+      position: relative;
+      transition: color 0.2s;
+    }
+    .tab-btn:hover { color: var(--text-muted); }
+    .tab-btn.active {
+      color: var(--accent);
+    }
+    .tab-btn.active::after {
+      content: '';
+      position: absolute;
+      bottom: -1px;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: var(--accent);
+    }
+
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* Demo Panel */
+    .demo-intro {
+      max-width: 600px;
+      margin-bottom: 1.5rem;
+    }
+    .demo-intro p {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    .demo-runner {
+      background: var(--bg-raised);
+      border: 1px solid rgba(255,255,255,0.06);
+      padding: 2rem;
+      display: none;
+    }
+    .demo-runner.active { display: block; }
+
+    .demo-step {
+      display: flex;
+      gap: 1rem;
+      align-items: flex-start;
+      padding: 1rem 0;
+      border-bottom: 1px solid rgba(255,255,255,0.04);
+      opacity: 0.3;
+      transition: opacity 0.4s;
+    }
+    .demo-step:last-child { border-bottom: none; }
+    .demo-step.active { opacity: 1; }
+    .demo-step.complete { opacity: 0.7; }
+
+    .demo-step-indicator {
+      flex-shrink: 0;
+      width: 28px;
+      height: 28px;
+      border: 2px solid var(--text-dim);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: var(--text-dim);
+      transition: all 0.3s;
+    }
+    .demo-step.active .demo-step-indicator {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .demo-step.complete .demo-step-indicator {
+      border-color: var(--success-green);
+      background: var(--success-green);
+      color: var(--bg);
+    }
+
+    .demo-step-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .demo-step-title {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      font-weight: 500;
+      color: var(--text);
+      margin-bottom: 0.5rem;
+    }
+
+    .demo-step-content {
+      display: none;
+    }
+    .demo-step.active .demo-step-content,
+    .demo-step.complete .demo-step-content {
+      display: block;
+    }
+
+    .demo-progress {
+      height: 3px;
+      background: rgba(255,255,255,0.06);
+      margin-top: 0.75rem;
+      overflow: hidden;
+    }
+    .demo-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.3s linear;
+    }
+
+    .demo-output-line {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      padding: 0.2rem 0;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.3s, transform 0.3s;
+    }
+    .demo-output-line.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .demo-output-line .accent { color: var(--accent); }
+    .demo-output-line .green { color: var(--success-green); }
+    .demo-output-line .red { color: var(--risk-red); }
+
+    .action-feed {
+      max-height: 280px;
+      overflow-y: auto;
+      margin-top: 0.5rem;
+      scrollbar-width: thin;
+      scrollbar-color: var(--text-dim) transparent;
+    }
+    .action-feed::-webkit-scrollbar { width: 4px; }
+    .action-feed::-webkit-scrollbar-track { background: transparent; }
+    .action-feed::-webkit-scrollbar-thumb { background: var(--text-dim); }
+
+    .action-item {
+      display: flex;
+      gap: 0.75rem;
+      padding: 0.5rem 0;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      opacity: 0;
+      transform: translateX(-8px);
+      transition: opacity 0.3s, transform 0.3s;
+    }
+    .action-item.visible {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .action-round {
+      flex-shrink: 0;
+      color: var(--text-dim);
+      min-width: 2.5rem;
+    }
+    .action-agent {
+      color: var(--accent);
+      flex-shrink: 0;
+      min-width: 7rem;
+    }
+    .action-text {
+      color: var(--text-muted);
+      flex: 1;
+    }
+
+    .demo-complete-msg {
+      display: none;
+      margin-top: 1.5rem;
+      padding: 1.25rem;
+      background: var(--accent-glow);
+      border: 1px solid rgba(232, 160, 32, 0.12);
+      text-align: center;
+    }
+    .demo-complete-msg.visible { display: block; }
+    .demo-complete-msg p {
+      font-size: 0.95rem;
+      color: var(--text);
+    }
+    .demo-complete-msg a {
+      font-weight: 700;
+    }
+
+    /* Real Simulation Panel */
+    .real-sim-intro {
+      max-width: 600px;
+      margin-bottom: 1.5rem;
+    }
+    .real-sim-intro p {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    .real-sim-form {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      max-width: 600px;
+    }
+    .real-sim-form .btn-primary {
+      width: 100%;
+      justify-content: center;
+      margin-top: 0.25rem;
+    }
+
+    .char-counter {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--text-dim);
+      text-align: right;
+      margin-top: 0.25rem;
+    }
+    .char-counter.over { color: var(--risk-red); }
+
+    .real-sim-runner {
+      display: none;
+      max-width: 600px;
+    }
+    .real-sim-runner.active { display: block; }
+
+    .real-sim-error {
+      display: none;
+      padding: 1.5rem;
+      background: var(--risk-red-dim);
+      border: 1px solid rgba(232, 93, 74, 0.2);
+      max-width: 600px;
+    }
+    .real-sim-error.visible { display: block; }
+    .real-sim-error p {
+      font-size: 0.9rem;
+      color: var(--text);
+      line-height: 1.6;
+    }
+    .real-sim-error .btn-secondary {
+      margin-top: 1rem;
+      font-size: 0.85rem;
+      padding: 0.6rem 1.25rem;
+    }
+
+    .report-output {
+      display: none;
+      background: var(--bg-raised);
+      border: 1px solid rgba(255,255,255,0.06);
+      padding: 2rem;
+      margin-top: 1.5rem;
+      max-width: 800px;
+    }
+    .report-output.visible { display: block; }
+    .report-output h2 { font-size: 1.4rem; margin: 1.5rem 0 0.75rem; }
+    .report-output h3 { font-size: 1.1rem; margin: 1.25rem 0 0.5rem; }
+    .report-output p { color: var(--text-muted); margin-bottom: 0.75rem; font-size: 0.9rem; line-height: 1.7; }
+    .report-output ul, .report-output ol { margin: 0.5rem 0 1rem 1.5rem; color: var(--text-muted); font-size: 0.9rem; }
+    .report-output li { margin-bottom: 0.3rem; line-height: 1.6; }
+    .report-output blockquote {
+      border-left: 2px solid var(--accent);
+      padding-left: 1rem;
+      margin: 0.75rem 0;
+      font-style: italic;
+      color: var(--text-muted);
+    }
+    .report-output strong { color: var(--text); }
+    .report-output hr { border: none; border-top: 1px solid rgba(255,255,255,0.06); margin: 1.5rem 0; }
+
+    /* ============================================
+       IFRAME OVERLAY
+       ============================================ */
+    .iframe-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      background: rgba(0, 0, 0, 0.88);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+
+    .iframe-status {
+      width: 92vw;
+      max-width: 1400px;
+      margin-bottom: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .iframe-status-text {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .iframe-progress {
+      flex: 1;
+      height: 2px;
+      background: rgba(255,255,255,0.08);
+      overflow: hidden;
+    }
+    .iframe-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 1s linear;
+    }
+
+    .iframe-phases {
+      display: flex;
+      gap: 0.75rem;
+    }
+    .iframe-phase {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-dim);
+      transition: color 0.3s;
+    }
+    .iframe-phase.active {
+      color: var(--accent);
+    }
+    .iframe-phase.complete {
+      color: var(--success-green);
+    }
+
+    .iframe-container {
+      position: relative;
+      width: 92vw;
+      height: 84vh;
+      max-width: 1400px;
+      border: 2px solid var(--accent);
+      border-radius: 8px;
+      overflow: hidden;
+      background: #fff;
+    }
+
+    .iframe-el {
+      width: 100%;
+      height: 100%;
+      border: none;
+    }
+
+    .iframe-close {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      z-index: 10;
+      width: 32px;
+      height: 32px;
+      background: rgba(0, 0, 0, 0.7);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 4px;
+      font-size: 1.2rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s;
+    }
+    .iframe-close:hover {
+      background: rgba(0, 0, 0, 0.9);
+    }
+
+    @media (max-width: 768px) {
+      .iframe-overlay { padding: 0.5rem; }
+      .iframe-container { width: 98vw; height: 90vh; border-radius: 4px; }
+      .iframe-status { width: 98vw; flex-wrap: wrap; gap: 0.5rem; }
+      .iframe-phases { display: none; }
+    }
+
+    /* ============================================
+       FOOTER
+       ============================================ */
+    /* <!-- FOOTER --> */
+    .site-footer {
+      padding: 3rem 0;
+      border-top: 1px solid rgba(255,255,255,0.04);
+      margin-top: 2rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 2rem;
+      flex-wrap: wrap;
+    }
+
+    .footer-brand {
+      font-family: var(--font-mono);
+      font-size: 0.875rem;
+      font-weight: 500;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .footer-notes {
+      text-align: right;
+    }
+
+    .footer-notes p {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      line-height: 1.6;
+    }
+
+    .footer-notes a {
+      color: var(--text-muted);
+    }
+    .footer-notes a:hover {
+      color: var(--accent);
+    }
+
+    /* ============================================
+       RESPONSIVE
+       ============================================ */
+    @media (max-width: 768px) {
+      :root {
+        --section-gap: 5rem;
+      }
+
+      .steps {
+        grid-template-columns: 1fr;
+        gap: 2rem;
+      }
+
+      .report-cards {
+        grid-template-columns: 1fr;
+      }
+
+      .report-container {
+        padding: 1.5rem;
+      }
+
+      .use-cases-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .privacy-points {
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+      }
+
+      .footer-inner {
+        flex-direction: column;
+        gap: 1rem;
+      }
+
+      .footer-notes {
+        text-align: left;
+      }
+
+      .demo-runner {
+        padding: 1.25rem;
+      }
+
+      .action-agent {
+        min-width: 5rem;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .use-cases-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .hero-ctas {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .btn-primary, .btn-secondary {
+        justify-content: center;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HERO -->
+  <header class="hero" id="hero">
+    <div class="hero-content">
+      <div class="hero-logo fade-in">SimSend</div>
+      <h1 class="fade-in delay-1">Know how your campaign lands before you send it.</h1>
+      <p class="hero-sub fade-in delay-2">Simulate your campaign against real customer segments. Get a prediction report with conversion likelihood, risks, and strategic recommendations — in 60 seconds.</p>
+      <div class="hero-ctas fade-in delay-3">
+        <a href="#waitlist" class="btn-primary">Join the waitlist</a>
+        <a href="#try-it" class="btn-secondary">Try the demo ↓</a>
+      </div>
+      <p class="fade-in delay-4" style="margin-top: 0.75rem;"><a href="#report" style="font-size: 0.85rem; color: var(--text-dim);">or see an example report</a></p>
+    </div>
+  </header>
+
+  <main>
+
+    <!-- PROBLEM STATEMENT -->
+    <section class="problem" id="problem">
+      <div class="container">
+        <span class="section-label fade-in">The problem</span>
+        <h2 class="fade-in">You already know this story.</h2>
+        <div class="problem-grid">
+          <div class="problem-item fade-in delay-1">
+            <p>You spent three weeks on a campaign. The copy was tight, the segments were set, the budget was approved. Then it landed — and 40% of your audience didn't care.</p>
+            <p class="problem-detail">No one tested how Segment B would actually react. Because there was no way to.</p>
+          </div>
+          <div class="problem-item fade-in delay-2">
+            <p>Your pricing change email looked fine internally. But it triggered a churn spike in your most loyal cohort — the one nobody thought to check.</p>
+            <p class="problem-detail">The risk was invisible until the unsubscribes started.</p>
+          </div>
+          <div class="problem-item fade-in delay-3">
+            <p>You ran a post-mortem. The insight was obvious in hindsight. "We should have caught that." But you didn't have the tool to catch it.</p>
+            <p class="problem-detail">Campaign reviews happen after the damage. Simulations happen before.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW IT WORKS -->
+    <section class="how-it-works" id="how-it-works">
+      <div class="container">
+        <span class="section-label fade-in">How it works</span>
+        <h2 class="fade-in">Three steps. One prediction report.</h2>
+        <div class="steps">
+          <div class="step fade-in delay-1">
+            <span class="step-number">01</span>
+            <span class="step-icon">&#9998;</span>
+            <h3>Describe your campaign</h3>
+            <p>Paste your brief, outline your idea, or connect your existing tools. Give SimSend the campaign context and your audience segments.</p>
+          </div>
+          <div class="step fade-in delay-2">
+            <span class="step-number">02</span>
+            <span class="step-icon">&#9881;</span>
+            <h3>We simulate the reactions</h3>
+            <p>Multi-agent AI models your customer segments — each with their own motivations, objections, and decision logic. Every segment gets pressure-tested.</p>
+          </div>
+          <div class="step fade-in delay-3">
+            <span class="step-number">03</span>
+            <span class="step-icon">&#9776;</span>
+            <h3>Get your prediction report</h3>
+            <p>Segment-by-segment analysis: conversion likelihood, key drivers, risk callouts, simulated persona reactions, and strategic recommendations you can act on.</p>
+          </div>
+        </div>
+        <div class="how-tech-note fade-in">
+          <p>SimSend uses multi-agent AI simulation — thousands of synthetic customer personas, each with their own motivations, objections, and decision logic — to model how real segments respond to your campaign. It's not a chatbot giving you generic advice. It's a simulation running your campaign through a digital representation of your audience.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TRY IT -->
+    <section class="try-it" id="try-it">
+      <div class="container">
+        <span class="section-label fade-in">Try it yourself</span>
+        <h2 class="fade-in">See SimSend in action.</h2>
+
+        <div class="tab-bar fade-in">
+          <button class="tab-btn active" data-tab="demo">Guided Demo</button>
+          <button class="tab-btn" data-tab="real" id="real-tab-btn">Run Your Own</button>
+        </div>
+
+        <!-- Tab 1: Guided Demo -->
+        <div class="tab-content active" id="tab-demo">
+          <div class="demo-intro" id="demo-intro">
+            <p>Watch SimSend analyse a real campaign brief in real time. This demo uses pre-loaded data — no API calls, no cost, no signup required.</p>
+            <button class="btn-primary" id="demo-start" style="margin-top: 1rem;">Start Demo</button>
+          </div>
+
+          <div class="demo-runner" id="demo-runner">
+            <div class="demo-step" data-step="1" id="ds-1">
+              <div class="demo-step-indicator">1</div>
+              <div class="demo-step-body">
+                <div class="demo-step-title">Analysing campaign brief</div>
+                <div class="demo-step-content">
+                  <div id="ds-1-output"></div>
+                  <div class="demo-progress"><div class="demo-progress-fill" id="ds-1-progress"></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="demo-step" data-step="2" id="ds-2">
+              <div class="demo-step-indicator">2</div>
+              <div class="demo-step-body">
+                <div class="demo-step-title">Building knowledge graph</div>
+                <div class="demo-step-content">
+                  <div id="ds-2-output"></div>
+                  <div class="demo-progress"><div class="demo-progress-fill" id="ds-2-progress"></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="demo-step" data-step="3" id="ds-3">
+              <div class="demo-step-indicator">3</div>
+              <div class="demo-step-body">
+                <div class="demo-step-title">Generating agent profiles</div>
+                <div class="demo-step-content">
+                  <div id="ds-3-output"></div>
+                  <div class="demo-progress"><div class="demo-progress-fill" id="ds-3-progress"></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="demo-step" data-step="4" id="ds-4">
+              <div class="demo-step-indicator">4</div>
+              <div class="demo-step-body">
+                <div class="demo-step-title">Running simulation</div>
+                <div class="demo-step-content">
+                  <div class="action-feed" id="ds-4-feed"></div>
+                  <div class="demo-progress"><div class="demo-progress-fill" id="ds-4-progress"></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="demo-step" data-step="5" id="ds-5">
+              <div class="demo-step-indicator">5</div>
+              <div class="demo-step-body">
+                <div class="demo-step-title">Generating prediction report</div>
+                <div class="demo-step-content">
+                  <div id="ds-5-output"></div>
+                  <div class="demo-progress"><div class="demo-progress-fill" id="ds-5-progress"></div></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="demo-complete-msg" id="demo-complete">
+              <p>Simulation complete. <a href="#report">See the full prediction report ↓</a></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Real Simulation -->
+        <div class="tab-content" id="tab-real">
+          <div class="real-sim-intro">
+            <p>Run a real simulation with your own campaign brief. This connects to a live AI simulation engine and typically takes 2–3 minutes.</p>
+          </div>
+
+          <form class="real-sim-form" id="real-sim-form">
+            <div class="form-field">
+              <label for="real-email">Email address</label>
+              <input type="email" id="real-email" name="email" required placeholder="you@company.com" autocomplete="email">
+            </div>
+            <div class="form-field">
+              <label for="real-brief">Campaign brief</label>
+              <textarea id="real-brief" name="brief" required placeholder="Describe your campaign: what's the offer, who's the audience, what channels will you use?&#10;&#10;e.g. &quot;We're launching a 20% discount on annual plans for our B2B SaaS product, targeting mid-market CFOs via email and LinkedIn ads. Our audience segments are: enterprise (1000+ employees), mid-market (100-999), and SMB (10-99).&quot;" style="min-height: 140px;"></textarea>
+              <div class="char-counter" id="brief-counter">0 / 2000</div>
+            </div>
+            <input type="hidden" name="source" value="live_demo">
+            <button type="submit" class="btn-primary">Run Simulation</button>
+            <p class="form-note">Uses a lightweight model to keep this free. One simulation per email per day.<br>By submitting, you agree to receive occasional updates about SimSend. Unsubscribe anytime.</p>
+          </form>
+
+          <div class="real-sim-runner" id="real-sim-runner">
+            <div class="demo-runner active">
+              <div class="demo-step" id="rs-1">
+                <div class="demo-step-indicator">1</div>
+                <div class="demo-step-body">
+                  <div class="demo-step-title">Analysing campaign brief</div>
+                  <div class="demo-step-content">
+                    <div class="demo-progress"><div class="demo-progress-fill" id="rs-1-progress"></div></div>
+                  </div>
+                </div>
+              </div>
+              <div class="demo-step" id="rs-2">
+                <div class="demo-step-indicator">2</div>
+                <div class="demo-step-body">
+                  <div class="demo-step-title">Building knowledge graph</div>
+                  <div class="demo-step-content">
+                    <div class="demo-progress"><div class="demo-progress-fill" id="rs-2-progress"></div></div>
+                  </div>
+                </div>
+              </div>
+              <div class="demo-step" id="rs-3">
+                <div class="demo-step-indicator">3</div>
+                <div class="demo-step-body">
+                  <div class="demo-step-title">Preparing agent profiles</div>
+                  <div class="demo-step-content">
+                    <div class="demo-progress"><div class="demo-progress-fill" id="rs-3-progress"></div></div>
+                  </div>
+                </div>
+              </div>
+              <div class="demo-step" id="rs-4">
+                <div class="demo-step-indicator">4</div>
+                <div class="demo-step-body">
+                  <div class="demo-step-title">Running simulation</div>
+                  <div class="demo-step-content">
+                    <div class="demo-progress"><div class="demo-progress-fill" id="rs-4-progress"></div></div>
+                  </div>
+                </div>
+              </div>
+              <div class="demo-step" id="rs-5">
+                <div class="demo-step-indicator">5</div>
+                <div class="demo-step-body">
+                  <div class="demo-step-title">Generating prediction report</div>
+                  <div class="demo-step-content">
+                    <div class="demo-progress"><div class="demo-progress-fill" id="rs-5-progress"></div></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="real-sim-error" id="real-sim-error">
+            <p id="real-sim-error-msg">The simulation engine is currently offline.</p>
+            <button class="btn-secondary" onclick="document.querySelector('[data-tab=demo]').click()">Try the guided demo instead</button>
+          </div>
+
+          <div class="report-output" id="real-report-output"></div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- EXAMPLE REPORT -->
+    <section class="example-report" id="report">
+      <div class="container">
+        <span class="section-label fade-in">Example output</span>
+        <h2 class="fade-in">What a prediction report looks like.</h2>
+        <p class="fade-in" style="color: var(--text-muted); max-width: 650px; margin-bottom: 0.5rem;">This report was generated from a real telecom campaign brief — a nationwide acquisition campaign offering a free gaming console with new contracts.</p>
+
+        <div class="report-container fade-in">
+          <div class="report-badge">Example output — generated from a real telecom campaign brief</div>
+
+          <div class="report-title">Campaign Effectiveness Prediction: Segment Reactions &amp; Strategic Insights</div>
+          <div class="report-subtitle">Campaign: "Switch &amp; Play" — National Broadband Acquisition &bull; 6-Week Window &bull; 5 Segments Analysed</div>
+
+          <div class="report-summary">
+            <p><strong>Summary:</strong> Strong conversion predicted among gaming-affinity 18–34 segment (directional estimate: 72% positive reception). Primary risk identified: premium customer segment perceives promotion as brand-diluting. Recommended mitigation: segment-specific creative and separate communication track for high-ARPU loyalists.</p>
+          </div>
+
+          <div class="report-cards">
+            <!-- Segment card -->
+            <div class="report-card segment fade-in delay-1">
+              <span class="report-card-label">Segment analysis</span>
+              <h4>Gaming-Affinity Young Adults (18–34)</h4>
+              <div class="report-metric">
+                <span class="report-metric-value">72%</span>
+                <span class="report-metric-label">positive reception (directional)</span>
+              </div>
+              <p>This segment shows the strongest predicted response. The free console offer directly addresses their primary switching motivator — tangible, immediate value. Social sharing propensity is high; expect organic amplification.</p>
+              <ul class="report-drivers">
+                <li>High perceived value of console vs. contract cost</li>
+                <li>Console launch timing creates urgency window</li>
+                <li>"Switch" wordplay resonates with digitally-native audience</li>
+                <li>Bundle attach rate predicted above target at 68%</li>
+              </ul>
+              <div class="report-quote">
+                "I've been meaning to switch anyway — if I'm getting a free console out of it, that's a no-brainer. I'd share that deal with my group chat immediately."
+                <cite>Simulated persona — 26, urban, T-Mobile customer, casual gamer</cite>
+              </div>
+            </div>
+
+            <!-- Risk card -->
+            <div class="report-card risk fade-in delay-2">
+              <span class="report-card-label">Risk identification</span>
+              <h4>Premium Customer Perception Risk</h4>
+              <div class="report-metric">
+                <span class="report-metric-value" style="color: var(--risk-red);">38%</span>
+                <span class="report-metric-label">negative sentiment (directional)</span>
+              </div>
+              <p>High-value loyalists (45–65, 10+ year tenure, EUR 110–160/month ARPU) may interpret the gaming promotion as a signal that KPN is deprioritising their segment. This group associates brand identity with reliability and maturity — not gaming culture.</p>
+              <p>Risk compounds if premium customers see the promotion in their own channels without a tailored message acknowledging their loyalty.</p>
+              <div class="report-quote">
+                "I've been with KPN for fifteen years. Now they're giving away game consoles to get students to sign up? It feels like they've forgotten who actually pays the bills."
+                <cite>Simulated persona — 54, suburban homeowner, KPN loyalist, EUR 145/month</cite>
+              </div>
+            </div>
+          </div>
+
+          <!-- Recommendations -->
+          <div class="report-recommendations fade-in delay-3">
+            <h4>Strategic Recommendations</h4>
+            <ol>
+              <li><strong>Isolate campaign creative by segment.</strong> Run separate creative tracks for acquisition (18–34) and retention (existing premium). The acquisition message should not appear in channels where premium loyalists are overrepresented.</li>
+              <li><strong>Launch a parallel loyalty acknowledgement.</strong> Before or alongside the acquisition push, send existing high-ARPU customers a personalised communication reinforcing their value — exclusive benefit, early fiber upgrade, or loyalty reward.</li>
+              <li><strong>Prepare for competitor counter-messaging.</strong> Expect competitors to highlight the 2-year lock-in and early termination fee. Pre-empt this with transparent pricing comparisons showing total cost of ownership is competitive regardless of the console bonus.</li>
+              <li><strong>Build a churn prevention trigger at month 18.</strong> Acquisition-driven customers have elevated churn risk at contract end. Begin retention outreach six months before expiry with a value-reinforcement campaign.</li>
+            </ol>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- USE CASES -->
+    <section class="use-cases" id="use-cases">
+      <div class="container">
+        <span class="section-label fade-in">What you can simulate</span>
+        <h2 class="fade-in">Built for the decisions that keep you up at night.</h2>
+        <div class="use-cases-grid">
+          <div class="use-case-card fade-in delay-1">
+            <span class="use-case-icon">&#9881;</span>
+            <h3>Campaign testing</h3>
+            <p>Run your campaign brief through simulated segments before you commit budget. See which messages land, which fall flat, and where the risks are.</p>
+          </div>
+          <div class="use-case-card fade-in delay-2">
+            <span class="use-case-icon">&#128483;</span>
+            <h3>Voice of Customer simulation</h3>
+            <p>Ask "what do my customers really think about X?" and get segment-specific reactions — without running a three-week research sprint.</p>
+          </div>
+          <div class="use-case-card fade-in delay-3">
+            <span class="use-case-icon">&#128200;</span>
+            <h3>Pricing change impact</h3>
+            <p>Model how a price increase, new tier, or discount strategy would land across your customer base before you roll it out.</p>
+          </div>
+          <div class="use-case-card fade-in delay-4">
+            <span class="use-case-icon">&#9888;</span>
+            <h3>Churn risk messaging</h3>
+            <p>Test retention campaigns against at-risk segments. Find the message that keeps them — not the one that pushes them over the edge.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRIVACY -->
+    <section class="privacy" id="privacy">
+      <div class="container">
+        <span class="section-label fade-in">Your data</span>
+        <h2 class="fade-in">Private by design. Not by afterthought.</h2>
+        <div class="privacy-points">
+          <div class="privacy-point fade-in delay-1">
+            <h3>Never stored. Never sold.</h3>
+            <p>Your campaign data is used only to run your simulation. It is not retained after processing and is never shared with third parties or used to train models.</p>
+          </div>
+          <div class="privacy-point fade-in delay-2">
+            <h3>GDPR-compliant. EU-based.</h3>
+            <p>All processing happens within the European Union. SimSend is designed for GDPR compliance from the ground up — not bolted on as a feature.</p>
+          </div>
+          <div class="privacy-point fade-in delay-3">
+            <h3>Built for sensitive data.</h3>
+            <p>We know marketers handle customer segments, purchase data, and behavioural profiles. SimSend is built for teams that take data responsibility seriously.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WAITLIST SIGNUP -->
+    <section class="waitlist" id="waitlist">
+      <div class="container">
+        <div class="waitlist-inner">
+          <span class="section-label fade-in">Early access</span>
+          <h2 class="fade-in">Get on the list.</h2>
+          <p class="waitlist-sub fade-in">SimSend is in active development. Join the waitlist and we'll reach out when we're ready to show you something real.</p>
+
+          <!-- Form: replace REPLACE_WITH_ENDPOINT with your Formspree endpoint -->
+          <form class="waitlist-form fade-in" id="waitlist-form" action="https://formspree.io/f/REPLACE_WITH_ENDPOINT" method="POST">
+            <div class="form-field">
+              <label for="email">Email address</label>
+              <input type="email" id="email" name="email" required placeholder="you@company.com" autocomplete="email">
+            </div>
+            <div class="form-field">
+              <label for="company">Company name <span class="optional">optional</span></label>
+              <input type="text" id="company" name="company" placeholder="Your company">
+            </div>
+            <div class="form-field">
+              <label for="simulate">What would you most want to simulate? <span class="optional">optional</span></label>
+              <textarea id="simulate" name="simulate" placeholder="e.g. &quot;How our Q2 pricing change will land with enterprise customers&quot;"></textarea>
+            </div>
+            <button type="submit" class="btn-primary">Join the waitlist</button>
+            <p class="form-note">No spam. No sales calls. We'll reach out when we're ready to show you something real.<br>By signing up, you agree to receive occasional updates about SimSend. Unsubscribe anytime.</p>
+          </form>
+
+          <div class="form-confirmation" id="form-confirmation">
+            <h3>You're on the list.</h3>
+            <p>We'll be in touch when SimSend is ready. Thanks for your interest.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- IFRAME OVERLAY for MiroFish tool embed -->
+  <div class="iframe-overlay" id="iframe-overlay" style="display:none">
+    <div class="iframe-status" id="iframe-status">
+      <span class="iframe-status-text" id="iframe-status-text">Initializing...</span>
+      <div class="iframe-progress"><div class="iframe-progress-fill" id="iframe-progress-fill"></div></div>
+      <div class="iframe-phases">
+        <span class="iframe-phase" id="phase-graph" data-phase="graph">Graph</span>
+        <span class="iframe-phase" id="phase-sim" data-phase="sim">Simulation</span>
+        <span class="iframe-phase" id="phase-report" data-phase="report">Report</span>
+      </div>
+    </div>
+    <div class="iframe-container">
+      <button class="iframe-close" id="iframe-close" title="Close">&times;</button>
+      <iframe class="iframe-el" id="iframe-el" src="about:blank"></iframe>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-inner">
+        <div class="footer-brand">SimSend</div>
+        <div class="footer-notes">
+          <p>Built on <a href="https://github.com/666ghj/MiroFish" target="_blank" rel="noopener">MiroFish</a> (AGPL-3.0)</p>
+          <p>This is a pre-launch validation project. The product is in active development.</p>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // ==========================================
+    // Configuration
+    // ==========================================
+    var MIROFISH_API = 'https://api.simsend.io'; // Replace with your deployed MiroFish backend URL
+    var MIROFISH_FRONTEND = 'http://localhost:3000'; // Replace with your deployed MiroFish Vue frontend URL
+    var REAL_SIMULATION_ENABLED = true; // Set to false to hide the "Run Your Own" tab
+
+    // ==========================================
+    // Scroll-triggered fade-in animations
+    // ==========================================
+    (function() {
+      var observer = new IntersectionObserver(function(entries) {
+        entries.forEach(function(entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      }, {
+        threshold: 0.1,
+        rootMargin: '0px 0px -40px 0px'
+      });
+
+      document.querySelectorAll('.fade-in').forEach(function(el) {
+        observer.observe(el);
+      });
+    })();
+
+    // ==========================================
+    // Kill switch for real simulation tab
+    // ==========================================
+    (function() {
+      if (!REAL_SIMULATION_ENABLED) {
+        var btn = document.getElementById('real-tab-btn');
+        if (btn) btn.style.display = 'none';
+      }
+    })();
+
+    // ==========================================
+    // Tab switching
+    // ==========================================
+    (function() {
+      var buttons = document.querySelectorAll('.tab-btn');
+      buttons.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          buttons.forEach(function(b) { b.classList.remove('active'); });
+          btn.classList.add('active');
+          var target = btn.getAttribute('data-tab');
+          document.querySelectorAll('.tab-content').forEach(function(tc) {
+            tc.classList.remove('active');
+          });
+          var panel = document.getElementById('tab-' + target);
+          if (panel) panel.classList.add('active');
+        });
+      });
+    })();
+
+    // ==========================================
+    // Pre-baked demo data
+    // ==========================================
+    var DEMO_DATA = {
+      entities: [
+        { name: 'Gaming-Affinity Young Adult', desc: '18–34, price-sensitive, high social media activity' },
+        { name: 'Premium Loyalist', desc: '45–65, high ARPU, 10+ year tenure, values reliability' },
+        { name: 'Digital Family', desc: '30–50, children at home, bundle-oriented, value-seeking' },
+        { name: 'Budget Seeker', desc: 'Mixed ages, price-first, high churn, comparison shopper' },
+        { name: 'Competitor Brand', desc: 'VodafoneZiggo, T-Mobile, Odido — counter-messaging actors' }
+      ],
+      graph: { nodes: 12, edges: 23 },
+      agents: [
+        { name: 'Marcus', detail: '26, urban, T-Mobile customer, casual gamer' },
+        { name: 'Elena', detail: '22, student, Odido customer, heavy social media user' },
+        { name: 'Jan Willem', detail: '54, suburban homeowner, KPN loyalist, EUR 145/mo' },
+        { name: 'Sophie & Daan', detail: '38, young family, 2 kids, considering better internet' },
+        { name: 'Marieke', detail: '31, tech-savvy professional, VodafoneZiggo customer' }
+      ],
+      actions: [
+        { round: 1, agent: 'Marcus', text: 'created post: "Just saw the KPN Switch deal — free console with a 2-year contract? Tempting..."' },
+        { round: 1, agent: 'Elena', text: 'liked Marcus\'s post' },
+        { round: 1, agent: 'Elena', text: 'reposted with comment: "Has anyone actually done the math on this?"' },
+        { round: 2, agent: 'Jan Willem', text: 'created post: "KPN giving away game consoles now? What happened to focusing on network quality?"' },
+        { round: 2, agent: 'Sophie', text: 'created post: "A free Switch for the kids AND better internet? This might be the push we needed."' },
+        { round: 3, agent: 'Marieke', text: 'commented: "I calculated it — total contract cost is only EUR 30 more than buying the Switch separately."' },
+        { round: 3, agent: 'Jan Willem', text: 'commented on own post: "15 years of loyalty and they\'re chasing gamers. Where\'s our reward?"' },
+        { round: 4, agent: 'Marcus', text: 'created post: "Ordered. Switch 2 + fiber for EUR 57.50/mo. My T-Mobile contract ends next week anyway."' },
+        { round: 4, agent: 'Elena', text: 'followed KPN official account' },
+        { round: 5, agent: 'Sophie', text: 'liked Marcus\'s post about ordering' }
+      ],
+      reportSections: ['Executive Summary', 'Segment Analysis', 'Risk Identification', 'Strategic Recommendations']
+    };
+
+    // ==========================================
+    // Iframe Overlay Controller
+    // ==========================================
+    var IframeController = (function() {
+      var overlay = document.getElementById('iframe-overlay');
+      var iframe = document.getElementById('iframe-el');
+      var statusText = document.getElementById('iframe-status-text');
+      var progressFill = document.getElementById('iframe-progress-fill');
+      var phaseGraph = document.getElementById('phase-graph');
+      var phaseSim = document.getElementById('phase-sim');
+      var phaseReport = document.getElementById('phase-report');
+      var closeBtn = document.getElementById('iframe-close');
+      var currentPhase = '';
+      var pollInterval = null;
+
+      function show() {
+        overlay.style.display = 'flex';
+        document.body.style.overflow = 'hidden';
+      }
+
+      function hide() {
+        overlay.style.display = 'none';
+        document.body.style.overflow = '';
+        iframe.src = 'about:blank';
+        if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+      }
+
+      function setStatus(text) {
+        statusText.textContent = text;
+      }
+
+      function setProgress(pct) {
+        progressFill.style.width = Math.min(pct, 100) + '%';
+      }
+
+      function setPhase(phase) {
+        if (phase === currentPhase) return;
+        currentPhase = phase;
+        [phaseGraph, phaseSim, phaseReport].forEach(function(el) {
+          el.className = 'iframe-phase';
+        });
+        if (phase === 'graph') {
+          phaseGraph.classList.add('active');
+        } else if (phase === 'sim') {
+          phaseGraph.classList.add('complete');
+          phaseSim.classList.add('active');
+        } else if (phase === 'report') {
+          phaseGraph.classList.add('complete');
+          phaseSim.classList.add('complete');
+          phaseReport.classList.add('active');
+        } else if (phase === 'complete') {
+          phaseGraph.classList.add('complete');
+          phaseSim.classList.add('complete');
+          phaseReport.classList.add('complete');
+        }
+      }
+
+      function navigateIframe(url) {
+        // Use replace to avoid back-button pollution
+        try {
+          iframe.contentWindow.location.replace(url);
+        } catch (e) {
+          // Cross-origin fallback
+          iframe.src = url;
+        }
+      }
+
+      function buildUrl(path) {
+        return MIROFISH_FRONTEND + path + (path.indexOf('?') >= 0 ? '&' : '?') + 'embed=true';
+      }
+
+      // Auto-tour for cached guided demo: show each phase briefly
+      function autoTour(data) {
+        show();
+        setPhase('graph');
+        setStatus('Knowledge graph — entity relationships');
+        setProgress(33);
+        navigateIframe(buildUrl('/process/' + data.project_id));
+
+        setTimeout(function() {
+          setPhase('sim');
+          setStatus('Multi-agent simulation timeline');
+          setProgress(66);
+          navigateIframe(buildUrl('/simulation/' + data.simulation_id + '/start'));
+        }, 4000);
+
+        setTimeout(function() {
+          setPhase('report');
+          setStatus('Campaign prediction report');
+          setProgress(100);
+          navigateIframe(buildUrl('/report/' + data.report_id));
+        }, 10000);
+
+        setTimeout(function() {
+          setPhase('complete');
+          setStatus('Complete — explore the report');
+        }, 12000);
+      }
+
+      // Live polling: follow a running pipeline via iframe navigation
+      function pollAndNavigate(taskId, onError) {
+        var lastNavigatedStep = 0;
+        show();
+        setPhase('graph');
+        setStatus('Initializing...');
+        setProgress(0);
+
+        pollInterval = setInterval(function() {
+          fetch(MIROFISH_API + '/api/demo/status/' + taskId)
+            .then(function(r) { return r.json(); })
+            .then(function(res) {
+              if (!res.success) return;
+              var d = res.data;
+              var step = d.step || 1;
+              var progress = d.progress || 0;
+
+              // Overall progress across 5 steps
+              var overallProgress = ((step - 1) + progress) / 5 * 100;
+              setProgress(overallProgress);
+
+              // Navigate iframe based on step + available IDs
+              if (step <= 2 && d.project_id && lastNavigatedStep < 1) {
+                lastNavigatedStep = 1;
+                setPhase('graph');
+                setStatus('Building knowledge graph...');
+                navigateIframe(buildUrl('/process/' + d.project_id));
+              }
+              if (step === 3 && lastNavigatedStep < 3) {
+                lastNavigatedStep = 3;
+                setStatus('Preparing agent profiles...');
+              }
+              if (step === 4 && d.simulation_id && lastNavigatedStep < 4) {
+                lastNavigatedStep = 4;
+                setPhase('sim');
+                setStatus('Running simulation...');
+                navigateIframe(buildUrl('/simulation/' + d.simulation_id + '/start'));
+              }
+              if (step === 5 && d.report_id && lastNavigatedStep < 5) {
+                lastNavigatedStep = 5;
+                setPhase('report');
+                setStatus('Generating report...');
+                navigateIframe(buildUrl('/report/' + d.report_id));
+              }
+
+              if (d.status === 'complete') {
+                clearInterval(pollInterval);
+                pollInterval = null;
+                setPhase('complete');
+                setStatus('Complete — explore your report');
+                setProgress(100);
+              }
+              if (d.status === 'error') {
+                clearInterval(pollInterval);
+                pollInterval = null;
+                hide();
+                if (onError) onError(d.error || 'Pipeline failed');
+              }
+            })
+            .catch(function() { /* network error, keep polling */ });
+        }, 3000);
+      }
+
+      closeBtn.addEventListener('click', hide);
+      // Close on Escape key
+      document.addEventListener('keydown', function(e) {
+        if (e.key === 'Escape' && overlay.style.display !== 'none') hide();
+      });
+
+      return { show: show, hide: hide, autoTour: autoTour, pollAndNavigate: pollAndNavigate };
+    })();
+
+    // ==========================================
+    // Guided Demo (with iframe + fallback)
+    // ==========================================
+    (function() {
+      var startBtn = document.getElementById('demo-start');
+      var intro = document.getElementById('demo-intro');
+      var runner = document.getElementById('demo-runner');
+      var complete = document.getElementById('demo-complete');
+      var running = false;
+
+      // Fallback functions for when MiroFish frontend is unavailable
+      function addOutputLine(containerId, html, delay) {
+        return new Promise(function(resolve) {
+          setTimeout(function() {
+            var container = document.getElementById(containerId);
+            var line = document.createElement('div');
+            line.className = 'demo-output-line';
+            line.innerHTML = html;
+            container.appendChild(line);
+            requestAnimationFrame(function() { line.classList.add('visible'); });
+            resolve();
+          }, delay);
+        });
+      }
+
+      function animateProgress(id, duration) {
+        return new Promise(function(resolve) {
+          var fill = document.getElementById(id);
+          fill.style.transition = 'width ' + duration + 'ms linear';
+          fill.style.width = '100%';
+          setTimeout(resolve, duration);
+        });
+      }
+
+      function setStepState(n, state) {
+        var el = document.getElementById('ds-' + n);
+        el.className = 'demo-step ' + state;
+        if (state === 'complete') {
+          el.querySelector('.demo-step-indicator').textContent = '\u2713';
+        }
+      }
+
+      function addActionItem(feedId, action) {
+        var feed = document.getElementById(feedId);
+        var item = document.createElement('div');
+        item.className = 'action-item';
+        item.innerHTML =
+          '<span class="action-round">R' + action.round + '</span>' +
+          '<span class="action-agent">' + action.agent + '</span>' +
+          '<span class="action-text">' + action.text + '</span>';
+        feed.appendChild(item);
+        requestAnimationFrame(function() { item.classList.add('visible'); });
+        feed.scrollTop = feed.scrollHeight;
+      }
+
+      async function runFallbackDemo() {
+        intro.style.display = 'none';
+        runner.classList.add('active');
+
+        setStepState(1, 'active');
+        await addOutputLine('ds-1-output', 'Parsing campaign brief: <span class="accent">"Switch & Play"</span>', 200);
+        var p1 = animateProgress('ds-1-progress', 2000);
+        for (var i = 0; i < DEMO_DATA.entities.length; i++) {
+          await addOutputLine('ds-1-output', '&rarr; <span class="accent">' + DEMO_DATA.entities[i].name + '</span> — ' + DEMO_DATA.entities[i].desc, 400);
+        }
+        await p1; setStepState(1, 'complete');
+
+        setStepState(2, 'active');
+        var p2 = animateProgress('ds-2-progress', 2500);
+        await addOutputLine('ds-2-output', 'Building knowledge graph... <span class="green">' + DEMO_DATA.graph.nodes + ' nodes, ' + DEMO_DATA.graph.edges + ' edges</span>', 1500);
+        await p2; setStepState(2, 'complete');
+
+        setStepState(3, 'active');
+        var p3 = animateProgress('ds-3-progress', 2500);
+        for (var j = 0; j < DEMO_DATA.agents.length; j++) {
+          await addOutputLine('ds-3-output', '&rarr; <span class="accent">' + DEMO_DATA.agents[j].name + '</span> — ' + DEMO_DATA.agents[j].detail, 400);
+        }
+        await p3; setStepState(3, 'complete');
+
+        setStepState(4, 'active');
+        var p4 = animateProgress('ds-4-progress', 5500);
+        for (var k = 0; k < DEMO_DATA.actions.length; k++) {
+          await new Promise(function(resolve) { setTimeout(function() { addActionItem('ds-4-feed', DEMO_DATA.actions[k]); resolve(); }, 500); });
+        }
+        await p4; setStepState(4, 'complete');
+
+        setStepState(5, 'active');
+        var p5 = animateProgress('ds-5-progress', 2500);
+        for (var s = 0; s < DEMO_DATA.reportSections.length; s++) {
+          await addOutputLine('ds-5-output', '&rarr; Writing: <span class="accent">' + DEMO_DATA.reportSections[s] + '</span>', 500);
+        }
+        await p5; setStepState(5, 'complete');
+
+        complete.classList.add('visible');
+        setTimeout(function() {
+          document.getElementById('report').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }, 800);
+      }
+
+      async function runDemo() {
+        if (running) return;
+        running = true;
+
+        // Try to use the real MiroFish frontend via iframe
+        try {
+          // First check if guided demo cache exists
+          var guidedRes = await fetch(MIROFISH_API + '/api/demo/guided');
+          if (guidedRes.ok) {
+            var guidedData = await guidedRes.json();
+            if (guidedData.success) {
+              IframeController.autoTour(guidedData.data);
+              return;
+            }
+          }
+
+          // No cache — start a fresh guided demo pipeline
+          var startRes = await fetch(MIROFISH_API + '/api/demo/guided/start', { method: 'POST' });
+          if (startRes.ok) {
+            var startData = await startRes.json();
+            if (startData.success) {
+              IframeController.pollAndNavigate(startData.data.task_id, function(err) {
+                // On error, fall through to fallback
+                running = false;
+                runFallbackDemo();
+              });
+              return;
+            }
+          }
+
+          // API not available — use fallback
+          runFallbackDemo();
+        } catch (e) {
+          // Network error — use fallback
+          runFallbackDemo();
+        }
+      }
+
+      startBtn.addEventListener('click', runDemo);
+    })();
+
+    // ==========================================
+    // Real Simulation (with iframe)
+    // ==========================================
+    (function() {
+      var form = document.getElementById('real-sim-form');
+      var briefInput = document.getElementById('real-brief');
+      var counter = document.getElementById('brief-counter');
+      var errorPanel = document.getElementById('real-sim-error');
+      var errorMsg = document.getElementById('real-sim-error-msg');
+      var MAX_CHARS = 2000;
+
+      // Character counter
+      briefInput.addEventListener('input', function() {
+        var len = briefInput.value.length;
+        counter.textContent = len + ' / ' + MAX_CHARS;
+        counter.classList.toggle('over', len > MAX_CHARS);
+      });
+
+      function showError(msg) {
+        form.style.display = '';
+        errorMsg.textContent = msg;
+        errorPanel.classList.add('visible');
+      }
+
+      // Client-side rate limiting
+      function checkRateLimit() {
+        var last = localStorage.getItem('simsend_last_sim');
+        if (last && (Date.now() - parseInt(last, 10)) < 86400000) {
+          return false;
+        }
+        return true;
+      }
+
+      async function runRealSimulation(email, brief) {
+        errorPanel.classList.remove('visible');
+
+        try {
+          // Submit to Formspree for lead capture
+          var formspreeAction = document.getElementById('waitlist-form').getAttribute('action');
+          if (formspreeAction && formspreeAction.indexOf('REPLACE_WITH_ENDPOINT') === -1) {
+            var fd = new FormData();
+            fd.append('email', email);
+            fd.append('source', 'live_demo');
+            fd.append('brief_preview', brief.substring(0, 200));
+            fetch(formspreeAction, { method: 'POST', body: fd, headers: { 'Accept': 'application/json' } });
+          }
+
+          // Start simulation via API
+          var startRes = await fetch(MIROFISH_API + '/api/demo/simulate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ brief: brief, email: email })
+          });
+
+          if (!startRes.ok) {
+            var errData = await startRes.json().catch(function() { return {}; });
+            if (startRes.status === 429) {
+              showError(errData.error || 'Rate limit reached. One simulation per email per day.');
+            } else {
+              showError(errData.error || 'Failed to start simulation.');
+            }
+            return;
+          }
+
+          var startData = await startRes.json();
+          if (!startData.success) {
+            showError(startData.error || 'Failed to start simulation.');
+            return;
+          }
+
+          var taskId = startData.data.task_id;
+          localStorage.setItem('simsend_last_sim', Date.now().toString());
+
+          // Open iframe and poll for progress — the iframe navigates through
+          // MiroFish views (graph → simulation timeline → report) as the pipeline runs
+          IframeController.pollAndNavigate(taskId, function(err) {
+            showError(err || 'Simulation failed. Try the guided demo instead.');
+          });
+
+        } catch (err) {
+          showError(err.message || 'The simulation engine is currently offline. Try the guided demo instead.');
+        }
+      }
+
+      form.addEventListener('submit', function(e) {
+        e.preventDefault();
+
+        var email = document.getElementById('real-email').value.trim();
+        var brief = briefInput.value.trim();
+
+        if (brief.length < 50) {
+          alert('Please provide a more detailed campaign brief (at least 50 characters).');
+          return;
+        }
+        if (brief.length > MAX_CHARS) {
+          alert('Campaign brief is too long. Please keep it under ' + MAX_CHARS + ' characters.');
+          return;
+        }
+        if (!checkRateLimit()) {
+          showError('You\'ve already run a simulation in the last 24 hours. Join the waitlist for unlimited access.');
+          return;
+        }
+
+        runRealSimulation(email, brief);
+      });
+    })();
+
+    // ==========================================
+    // Waitlist form submission handler
+    // ==========================================
+    (function() {
+      var form = document.getElementById('waitlist-form');
+      var confirmation = document.getElementById('form-confirmation');
+
+      form.addEventListener('submit', function(e) {
+        e.preventDefault();
+
+        // Attempt to submit to Formspree if endpoint is configured
+        var action = form.getAttribute('action');
+        if (action && action.indexOf('REPLACE_WITH_ENDPOINT') === -1) {
+          fetch(action, {
+            method: 'POST',
+            body: new FormData(form),
+            headers: { 'Accept': 'application/json' }
+          });
+        }
+
+        // Show confirmation regardless
+        form.style.display = 'none';
+        confirmation.style.display = 'block';
+      });
+    })();
+  </script>
+
+</body>
+</html>
